@@ -40,6 +40,17 @@ internal object ProviderReasoning {
         }
     }
 
+    fun applyServiceTier(
+        request: JSONObject,
+        config: AgentModelClient.ModelConfig,
+    ) {
+        val tierValue = config.serviceTier.requestValue ?: return
+        val sourceType = sourceType(config)
+        if (sourceType in setOf(ProviderSourceTypes.OPENAI, ProviderSourceTypes.XAI, ProviderSourceTypes.CUSTOM)) {
+            request.put("service_tier", tierValue)
+        }
+    }
+
     fun applyResponsesRequest(
         request: JSONObject,
         config: AgentModelClient.ModelConfig,

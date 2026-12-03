@@ -153,6 +153,7 @@ internal object OpenAiChatCompletionsProvider : AgentProviderClient {
                     request.put("stream_options", JSONObject().put("include_usage", true))
                 }
                 ProviderReasoning.applyOpenAiCompatibleRequest(request, config)
+                ProviderReasoning.applyServiceTier(request, config)
             }
         }
         return JSONObject()
@@ -168,6 +169,7 @@ internal object OpenAiChatCompletionsProvider : AgentProviderClient {
                 mergeExtraBody(request, config.extraBodyJson)
                 RequestBodyMerge.mergeCustomBody(request, config.customBody)
                 ProviderReasoning.applyOpenAiCompatibleRequest(request, config)
+                ProviderReasoning.applyServiceTier(request, config)
             }
     }
 

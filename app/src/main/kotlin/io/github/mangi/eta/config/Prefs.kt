@@ -48,6 +48,7 @@ internal object Prefs {
         const val AGENT_AUTO_COMPACTION_ENABLED = "agent_auto_compaction_enabled"
         const val AGENT_CUSTOM_CONTEXT_WINDOW_TOKENS = "agent_custom_context_window_tokens"
         const val AGENT_COMPACTION_TRIGGER_TOKENS = "agent_compaction_trigger_tokens"
+        const val AGENT_SERVICE_TIER = "agent_service_tier"
         const val AGENT_SUBAGENT_ENABLED = "agent_subagent_enabled"
         const val AGENT_VIRTUAL_DISPLAY_ENABLED = "agent_virtual_display_enabled"
         const val AGENT_VIRTUAL_DISPLAY_TOP_CAPSULE_ENABLED = "agent_virtual_display_top_capsule_enabled"
@@ -203,6 +204,13 @@ internal object Prefs {
 
     fun setLocalInt(key: String, value: Int) {
         localAgent?.edit()?.putInt(key, value)?.apply()
+    }
+
+    fun localString(key: String, default: String = ""): String =
+        localAgent?.getString(key, default) ?: default
+
+    fun setLocalString(key: String, value: String) {
+        localAgent?.edit()?.putString(key, value)?.apply()
     }
 
     /**

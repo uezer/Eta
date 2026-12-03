@@ -329,6 +329,9 @@ internal object RuntimeConfigRepository {
             reasoningEffort = reasoningCapabilities?.let { ReasoningEffort.DEFAULT }
                 ?: ReasoningEffort.OFF,
             reasoningCapabilities = reasoningCapabilities,
+            serviceTier = io.github.mangi.eta.data.model.ModelServiceTier.fromWireValue(
+                Prefs.localString(Prefs.Keys.AGENT_SERVICE_TIER),
+            ),
             customHeaders = provider.customHeaders + model.customHeaders,
             customBody = provider.customBody + model.customBody,
         )

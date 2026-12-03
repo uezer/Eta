@@ -388,6 +388,7 @@ internal object AgentModelClient {
         val thinkingEnabled: Boolean = false,
         val reasoningEffort: ReasoningEffort? = null,
         val reasoningCapabilities: ModelReasoningCapabilities? = null,
+        val serviceTier: io.github.mangi.eta.data.model.ModelServiceTier = io.github.mangi.eta.data.model.ModelServiceTier.DEFAULT,
         val extraBodyJson: String = "",
         val customHeaders: List<CustomHeader> = emptyList(),
         val customBody: List<CustomBody> = emptyList(),

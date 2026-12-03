@@ -1193,6 +1193,11 @@
   <string name="settings_compaction_trigger_label">Absolute compaction trigger (Tokens, overrides 85%)</string>
   <string name="settings_compaction_trigger_input_hint">e.g. 40000 (blank = 85% auto)</string>
   <string name="settings_context_debug_demo">Debug Preview: Fill 64K window + 40K trigger</string>
+  <string name="settings_service_tier_title">Model response speed</string>
+  <string name="settings_service_tier_summary">OpenAI service_tier preference (Default / Fast / Ultrafast)</string>
+  <string name="settings_service_tier_default">Default (Server decided)</string>
+  <string name="settings_service_tier_fast">Fast (priority)</string>
+  <string name="settings_service_tier_ultrafast">Ultrafast</string>
   <string name="voice_audio_permission">请在 Eta 应用权限中允许麦克风，然后重新唤醒；点击麦克风可打开设置</string>
   <string name="voice_use_keyboard">切换键盘输入</string>
   <string name="voice_finish_speech">结束录音并发送</string>

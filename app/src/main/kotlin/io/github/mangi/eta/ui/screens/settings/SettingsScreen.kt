@@ -546,6 +546,7 @@ private fun SettingsPageContent(
                     history = enhancementHistory,
                 )
                 ContextWindowBudgetPref(prefs = agentPrefs)
+                ServiceTierPref(prefs = agentPrefs)
                 ArrowPreference(
                     title = stringResource(R.string.conversation_title_settings_title),
                     startAction = { SettingsIcon(Icons.Rounded.AutoAwesome) },
@@ -1059,6 +1060,34 @@ private fun ContextWindowBudgetPref(prefs: SharedPreferences?) {
             }
         }
     }
+}
+
+@Composable
+private fun ServiceTierPref(prefs: SharedPreferences?) {
+    var selectedTier by remember(prefs) {
+        mutableStateOf(
+            io.github.mangi.eta.data.model.ModelServiceTier.fromWireValue(
+                prefs?.getString(Prefs.Keys.AGENT_SERVICE_TIER, null),
+            ),
+        )
+    }
+    val options = listOf(
+        io.github.mangi.eta.data.model.ModelServiceTier.DEFAULT to stringResource(R.string.settings_service_tier_default),
+        io.github.mangi.eta.data.model.ModelServiceTier.FAST to stringResource(R.string.settings_service_tier_fast),
+        io.github.mangi.eta.data.model.ModelServiceTier.ULTRAFAST to stringResource(R.string.settings_service_tier_ultrafast),
+    )
+    GlassDropdownPreference(
+        title = stringResource(R.string.settings_service_tier_title),
+        summary = stringResource(R.string.settings_service_tier_summary),
+        items = options.map { it.second },
+        selectedIndex = options.indexOfFirst { it.first == selectedTier }.coerceAtLeast(0),
+        onSelectedIndexChange = { idx ->
+            val next = options[idx].first
+            selectedTier = next
+            prefs?.edit()?.putString(Prefs.Keys.AGENT_SERVICE_TIER, next.wireValue)?.apply()
+        },
+        backdrop = currentGlassOverlayBackdrop(),
+    )
 }
 
 private fun formatTokenK(tokens: Int): String =

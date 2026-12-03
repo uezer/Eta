@@ -1083,6 +1083,11 @@
   <string name="settings_compaction_trigger_label">压缩触发绝对阈值（Tokens，优先于 85% 比例）</string>
   <string name="settings_compaction_trigger_input_hint">例如 40000（留空按 85% 自动）</string>
   <string name="settings_context_debug_demo">Debug 预览：填充 64K 窗口 + 40K 触发</string>
+  <string name="settings_service_tier_title">模型响应速度档位</string>
+  <string name="settings_service_tier_summary">OpenAI Responses / 兼容接口优先调度档位（Default / Fast / Ultrafast）</string>
+  <string name="settings_service_tier_default">默认（由服务端决定）</string>
+  <string name="settings_service_tier_fast">Fast（priority 优先）</string>
+  <string name="settings_service_tier_ultrafast">Ultrafast（极速）</string>
   <string name="context_usage_description">上下文用量：%1$s</string>
   <string name="memory_budget_summary">每次对话自动携带最多 %1$s 字，其余按需读取</string>
   <string name="memory_over_limit">已超过 1 MiB 上限，请删减</string>
