@@ -91,6 +91,7 @@ import io.github.mangi.eta.ui.screens.permissions.PermissionHealthScreen
 import io.github.mangi.eta.ui.screens.settings.AssistantOverlaySettingsScreen
 import io.github.mangi.eta.ui.screens.knowledge.KnowledgeCatalogScreen
 import io.github.mangi.eta.ui.screens.checklists.SavedChecklistsScreen
+import io.github.mangi.eta.ui.screens.workflow.WorkflowsScreen
 import io.github.mangi.eta.ui.screens.tasks.SavedTasksScreen
 import io.github.mangi.eta.ui.screens.teach.TeachScreen
 import io.github.mangi.eta.ui.screens.usage.TokenUsageScreen
@@ -577,6 +578,15 @@ fun AgentAppRoot(
                             onMergeWithAssistant = { mergePrompt ->
                                 navigator.popToHome()
                                 agentState.sendCurrentMessage(mergePrompt)
+                            },
+                        )
+                    }
+                    entry<AppRoute.Workflows>(swipeDismiss = activeSwipeDismiss) {
+                        WorkflowsScreen(
+                            onBack = ::popRoute,
+                            onDispatchStepPrompt = { stepPrompt ->
+                                navigator.popToHome()
+                                agentState.sendCurrentMessage(stepPrompt)
                             },
                         )
                     }

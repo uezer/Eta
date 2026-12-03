@@ -589,6 +589,12 @@ private fun SettingsPageContent(
                     onClick = { onNavigate(AppRoute.SavedChecklists) },
                 )
                 ArrowPreference(
+                    title = stringResource(R.string.route_workflows),
+                    summary = stringResource(R.string.workflows_settings_summary),
+                    startAction = { SettingsIcon(Icons.Rounded.JoinLeft) },
+                    onClick = { onNavigate(AppRoute.Workflows) },
+                )
+                ArrowPreference(
                     title = stringResource(R.string.conversation_title_settings_title),
                     startAction = { SettingsIcon(Icons.Rounded.AutoAwesome) },
                     onClick = { onNavigate(AppRoute.ConversationTitleSettings) },

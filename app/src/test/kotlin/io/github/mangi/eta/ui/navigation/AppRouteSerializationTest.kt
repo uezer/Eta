@@ -44,6 +44,7 @@ class AppRouteSerializationTest {
             AppRoute.Teach,
             AppRoute.SavedTasks,
             AppRoute.SavedChecklists,
+            AppRoute.Workflows,
             AppRoute.Characters,
             AppRoute.CharacterDetail("character"),
             AppRoute.CharacterEditor(),

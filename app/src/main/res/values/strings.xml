@@ -1804,4 +1804,12 @@
     <string name="checklist_merge_title">Append &amp; Merge · %1$s</string>
     <string name="checklist_merge_placeholder">Enter new items or changes to merge</string>
     <string name="checklist_merge_send">Ask Eta to Merge</string>
+    <string name="route_workflows">Multi-Step Workflows</string>
+    <string name="workflows_settings_summary">2–8 step reusable flows with pause &amp; human review gates</string>
+    <string name="workflow_new">New Workflow</string>
+    <string name="workflows_empty_title">No Multi-Step Workflows</string>
+    <string name="workflows_empty_desc">Chain 2 to 8 named steps with optional pause and human review checkpoints.</string>
+    <string name="workflows_seed_demo">Load Demo Workflow (with Review Gate)</string>
+    <string name="workflows_runs_section">Recent Runs (%1$d)</string>
+    <string name="workflows_templates_section">Workflow Templates (%1$d)</string>
 </resources>

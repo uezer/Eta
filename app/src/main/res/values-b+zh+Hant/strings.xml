@@ -1682,4 +1682,12 @@
     <string name="checklist_merge_title">追加合併更新 · %1$s</string>
     <string name="checklist_merge_placeholder">輸入要追加或調整的資訊</string>
     <string name="checklist_merge_send">交給 Eta 合併更新</string>
+    <string name="route_workflows">多步工作流</string>
+    <string name="workflows_settings_summary">2~8 步可複用編排，支援暫停與人工複核關卡</string>
+    <string name="workflow_new">新增多步工作流</string>
+    <string name="workflows_empty_title">還沒有多步工作流</string>
+    <string name="workflows_empty_desc">將複雜任務拆為 2~8 個命名步驟依次推進，支援暫停與人工複核。</string>
+    <string name="workflows_seed_demo">載入示範工作流</string>
+    <string name="workflows_runs_section">執行進度 (%1$d)</string>
+    <string name="workflows_templates_section">工作流範本 (%1$d)</string>
 </resources>
