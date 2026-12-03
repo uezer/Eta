@@ -1,5 +1,7 @@
 package io.github.mangi.eta.ui.screens.home
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.key
@@ -8,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.mangi.eta.ui.components.chat.AgentChatBody
+import io.github.mangi.eta.ui.components.chat.ChatVirtualDisplayPipHost
 import io.github.mangi.eta.ui.components.chat.AgentConversationLoadState
 import io.github.mangi.eta.ui.components.LocalRoleplayChat
 import io.github.mangi.eta.ui.components.LocalAgentBrowserSession
@@ -56,6 +59,7 @@ internal fun AgentHomeScreen(
                 LocalRoleplayChat provides state.roleplayChatUi(),
                 LocalAgentBrowserSession provides browser,
             ) {
+                Box(modifier = modifier.fillMaxSize()) {
                 AgentChatBody(
                     messages = state.messages,
                     modelPickerState = modelPickerState,
@@ -107,8 +111,10 @@ internal fun AgentHomeScreen(
                     onLoadEarlierMessages = { onAction(AgentHomeAction.LoadEarlierMessages) },
                     onHistoryViewportChanged = { onAction(AgentHomeAction.HistoryViewportChanged(it)) },
                     isDrawerOpen = isDrawerOpen,
-                    modifier = modifier,
+                    modifier = Modifier.fillMaxSize(),
                 )
+                ChatVirtualDisplayPipHost(topInset = topInset)
+                }
             }
         }
     }

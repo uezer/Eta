@@ -20,6 +20,7 @@ import io.github.mangi.eta.agent.model.provider.AgentHttpClient
 import io.github.mangi.eta.agent.model.provider.AgentModelClient
 import io.github.mangi.eta.agent.runtime.AgentAppContext
 import io.github.mangi.eta.agent.runtime.AgentRunCancelledException
+import io.github.mangi.eta.agent.runtime.AppSeatDeadlockException
 import io.github.mangi.eta.agent.runtime.GuiControlCoordinator
 import io.github.mangi.eta.agent.skill.PublicGitHubSkillSource
 import io.github.mangi.eta.agent.skill.SkillIndexService
@@ -103,6 +104,7 @@ internal class AgentLocalTools(
     },
     private val lsposedAvailable: () -> Boolean = { EtaApp.serviceInstance != null },
     private val guiControl: GuiControlCoordinator.RunControl? = null,
+    private val onAcquireAppSeat: (String) -> Unit = {},
     private val imageBudgetProvider: () -> ModelImageBudget = { ModelImageBudget.DEFAULT },
     browserSession: AgentBrowserSession? = null,
 ) : AgentModelClient.ToolExecutor, AutoCloseable {
@@ -169,6 +171,7 @@ internal class AgentLocalTools(
         activeDisplayId = { activeDisplayId },
         setActiveDisplayId = { activeDisplayId = it },
         checkCancellation = ::checkCancellation,
+        onAcquireAppSeat = onAcquireAppSeat,
     )
     private val skillTools = AgentSkillTools(
         skillIndexService = skillIndexService,
@@ -335,6 +338,7 @@ internal class AgentLocalTools(
                         is InvalidToolArgumentException, is JSONException -> "INVALID_ARGUMENT"
                         is DeviceControlUnavailableException -> "ACCESSIBILITY_UNAVAILABLE"
                         is ActiveDisplayUnavailableException -> "DISPLAY_UNAVAILABLE"
+                        is AppSeatDeadlockException -> "APP_SEAT_DEADLOCK"
                         else -> "TOOL_ERROR"
                     },
                     message = throwable.message ?: throwable.javaClass.simpleName,

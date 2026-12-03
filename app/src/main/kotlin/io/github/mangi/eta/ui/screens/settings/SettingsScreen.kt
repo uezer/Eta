@@ -568,6 +568,11 @@ private fun SettingsPageContent(
                     startAction = { SettingsIcon(Icons.Rounded.Schedule) },
                     onClick = { onNavigate(AppRoute.ScheduledTasks) },
                 )
+                ArrowPreference(
+                    title = stringResource(R.string.active_tasks_title),
+                    startAction = { SettingsIcon(Icons.Rounded.Dashboard) },
+                    onClick = { onNavigate(AppRoute.ActiveTasks) },
+                )
             }
         }
 

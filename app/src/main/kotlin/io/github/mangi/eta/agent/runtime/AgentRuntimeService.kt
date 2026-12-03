@@ -82,6 +82,7 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
 
     private val runs = RuntimeRunRegistry()
     private val guiControl = GuiControlCoordinator()
+    private val appSeats = AppSeatCoordinator()
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     @Volatile private var destroyed = false
     @Volatile private var lastGuiOwnerRunId: String? = null
@@ -117,8 +118,11 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
         overlayHost.attach()
         Prefs.localAgentPreferences()?.let { prefs ->
             val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-                if (key == Prefs.Keys.AGENT_KEEP_SCREEN_ON_ENABLED) {
-                    mainHandler.post(::updateKeepScreenOn)
+                when (key) {
+                    Prefs.Keys.AGENT_KEEP_SCREEN_ON_ENABLED ->
+                        mainHandler.post(::updateKeepScreenOn)
+                    Prefs.Keys.AGENT_VIRTUAL_DISPLAY_TOP_CAPSULE_ENABLED ->
+                        mainHandler.post { displayedRun?.let(::syncActiveRunOverlayVisibility) }
                 }
             }
             localPrefsListener = listener
@@ -127,6 +131,15 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
         serviceScope.launch { guiControl.state.collect(::applyGuiControlState) }
         serviceScope.launch {
             VirtualDisplayController.snapshots.collect { snapshot ->
+                val ownerRun = guiControl.state.value.ownerRunId?.let(runs::get) ?: displayedRun
+                if (snapshot.active) {
+                    ownerRun?.virtualDisplayActive = true
+                    if (snapshot.packageName.isNotBlank()) {
+                        ownerRun?.targetAppPackage = snapshot.packageName
+                    }
+                } else {
+                    runs.all().forEach { it.virtualDisplayActive = false }
+                }
                 if (overlayHost.updateVirtualDisplay(snapshot)) {
                     displayedRun?.let(::syncActiveRunOverlayVisibility)
                     publishExecutionState()
@@ -231,6 +244,15 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
                 AgentRuntimeWire.MSG_CANCEL -> {
                     val runId = msg.data?.let(AgentRuntimeWire::runIdFromBundle).orEmpty()
                     if (runId.isNotBlank()) cancelRun(runId)
+                }
+
+                AgentRuntimeWire.MSG_PAUSE -> {
+                    val runId = msg.data?.let(AgentRuntimeWire::runIdFromBundle).orEmpty()
+                    if (runId.isNotBlank()) requestPause(runId)
+                }
+
+                AgentRuntimeWire.MSG_RESUME -> {
+                    requestResume()
                 }
 
                 AgentRuntimeWire.MSG_STEER -> {
@@ -512,6 +534,11 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
         val outcome = AgentRuntimeRunExecutor(
             context = this,
             guiControl = guiControl,
+            appSeats = appSeats,
+            onAppSeatChanged = { targetPkg, waitingPkg ->
+                if (targetPkg != null) run.targetAppPackage = targetPkg
+                if (waitingPkg != null) run.waitingForPackage = waitingPkg
+            },
             currentPermissions = ::currentRuntimePermissions,
             snapshotRequest = run::snapshotRequest,
             onAcceptedEvent = { event, _ ->
@@ -854,6 +881,7 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
 
     private fun cancelRun(runId: String) {
         if (runId.isBlank()) return
+        appSeats.releaseAll(runId)
         val run = runs.get(runId) ?: return
         if (run.preparing) {
             run.session.controller.cancel()
@@ -975,10 +1003,12 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
     }
 
     private fun syncActiveRunOverlayVisibility(run: RuntimeRunRegistry.Run?) {
+        val topCapsuleEnabled = Prefs.isEnabled(Prefs.Keys.AGENT_VIRTUAL_DISPLAY_TOP_CAPSULE_ENABLED)
         if (AgentOverlayVisibilityPolicy.shouldSuppressOverlayInEtaUi(
                 handoffSource = run?.request?.handoff?.source,
                 etaUiInForeground = MainActivity.isInForeground,
                 virtualDisplayActive = overlayHost.virtualDisplayActive,
+                virtualDisplayTopCapsuleEnabled = topCapsuleEnabled,
             )
         ) {
             removeAmbientWindows()
@@ -990,10 +1020,12 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
     private fun handleEtaUiVisibilityChanged() {
         if (destroyed) return
         val run = displayedRun ?: return
+        val topCapsuleEnabled = Prefs.isEnabled(Prefs.Keys.AGENT_VIRTUAL_DISPLAY_TOP_CAPSULE_ENABLED)
         val suppress = AgentOverlayVisibilityPolicy.shouldSuppressOverlayInEtaUi(
             handoffSource = run.request.handoff?.source,
             etaUiInForeground = MainActivity.isInForeground,
             virtualDisplayActive = overlayHost.virtualDisplayActive,
+            virtualDisplayTopCapsuleEnabled = topCapsuleEnabled,
         )
         if (overlayHost.isResultCardVisible) {
             if (suppress) dismissResult(run)

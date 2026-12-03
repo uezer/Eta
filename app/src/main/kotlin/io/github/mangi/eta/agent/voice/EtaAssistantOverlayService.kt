@@ -198,10 +198,15 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         }
     }
 
+    private var entryInputMode: String? = null
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             AssistantSpeechForeground.ACTION_STOP -> { speechInput.cancel(); playback.stop() }
-            ACTION_SHOW -> showEntry(intent.getStringExtra(EXTRA_SCREEN_CONTEXT_ID))
+            ACTION_SHOW -> showEntry(
+                screenContextId = intent.getStringExtra(EXTRA_SCREEN_CONTEXT_ID),
+                inputMode = intent.getStringExtra(EXTRA_INPUT_MODE),
+            )
             ACTION_HANDOFF_READY -> finishHandoff()
             else -> Unit
         }
@@ -224,7 +229,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         super.onDestroy()
     }
 
-    private fun showEntry(screenContextId: String?) {
+    private fun showEntry(screenContextId: String?, inputMode: String? = null) {
         if (!Settings.canDrawOverlays(this)) {
             EtaAssistantScreenContexts.release(screenContextId)
             AndroidAgentLogger.warnThrottled("eta_assistant_overlay_permission_missing") {
@@ -250,6 +255,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
             EtaAssistantScreenContexts.release(entryScreenContext?.id)
             entryScreenContext = EtaAssistantScreenContexts.find(screenContextId)
         }
+        entryInputMode = inputMode
         removeWindow()
         val generation = ++entryGeneration
         presentedEntryGeneration = -1L
@@ -295,7 +301,8 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
     private fun presentEntryInput() {
         if (!entryInputPending || windowView == null || activeRunId != null) return
         val settings = speechSettings ?: return
-        val canRecord = settings.recognitionEnabled &&
+        val forceText = entryInputMode == INPUT_MODE_TEXT
+        val canRecord = !forceText && settings.recognitionEnabled &&
             checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
         // 文字模式先完成唤醒光效和输入栏显现，最后才交接焦点并请求键盘。
         if (!canRecord && (!entryEntranceComplete || !entryContentReady)) return
@@ -303,7 +310,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         if (canRecord) {
             startSpeech()
         } else {
-            if (settings.recognitionEnabled) {
+            if (!forceText && settings.recognitionEnabled) {
                 speechState = EtaSpeechState(errorRes = R.string.voice_audio_permission)
             }
             showKeyboard()
@@ -896,6 +903,10 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         const val ACTION_SHOW = "io.github.mangi.eta.agent.voice.SHOW"
         const val ACTION_OPEN_CONVERSATION = "io.github.mangi.eta.agent.voice.OPEN_CONVERSATION"
         const val EXTRA_CONVERSATION_KEY = "io.github.mangi.eta.agent.voice.extra.CONVERSATION_KEY"
+        const val EXTRA_INPUT_MODE = "io.github.mangi.eta.agent.voice.extra.INPUT_MODE"
+        const val INPUT_MODE_VOICE = "voice"
+        const val INPUT_MODE_TEXT = "text"
+        const val INPUT_MODE_ASK_SCREEN = "ask_screen"
         private const val EXTRA_SCREEN_CONTEXT_ID = "assistant_screen_context_id"
         private const val ACTION_HANDOFF_READY = "io.github.mangi.eta.agent.voice.HANDOFF_READY"
         private const val HANDOFF_TIMEOUT_MS = 5_000L

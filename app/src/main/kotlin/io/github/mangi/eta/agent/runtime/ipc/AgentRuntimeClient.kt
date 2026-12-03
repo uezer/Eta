@@ -165,6 +165,22 @@ internal class AgentRuntimeClient(
         }
     }
 
+    fun pauseRun(runId: String) {
+        if (runId.isBlank()) return
+        withRuntimeMessenger(Unit) { serviceMessenger ->
+            val msg = Message.obtain(null, AgentRuntimeWire.MSG_PAUSE)
+            msg.data = AgentRuntimeWire.ackBundle(runId)
+            serviceMessenger.send(msg)
+        }
+    }
+
+    fun resumeRun() {
+        withRuntimeMessenger(Unit) { serviceMessenger ->
+            val msg = Message.obtain(null, AgentRuntimeWire.MSG_RESUME)
+            serviceMessenger.send(msg)
+        }
+    }
+
     fun steerRun(runId: String, text: String): SteerOutcome {
         val trimmed = text.trim()
         if (runId.isBlank() || trimmed.isBlank()) return SteerOutcome.Rejected

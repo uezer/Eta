@@ -1,20 +1,43 @@
 package io.github.mangi.eta.ui.screens.settings
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import android.widget.Toast
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.mangi.eta.BuildConfig
 import io.github.mangi.eta.EtaApp
 import io.github.mangi.eta.R
+import io.github.mangi.eta.agent.overlay.floating.EtaFloatingCapsuleService
+import io.github.mangi.eta.agent.overlay.floating.EtaFloatingCapsuleTileService
+import io.github.mangi.eta.agent.overlay.floating.FloatingArcAction
+import io.github.mangi.eta.agent.overlay.floating.FloatingArcSlotCodec
+import io.github.mangi.eta.agent.overlay.floating.FloatingCapsuleCardScale
+import io.github.mangi.eta.agent.overlay.floating.FloatingCapsuleIdleOpacity
+import io.github.mangi.eta.agent.overlay.floating.FloatingCapsuleMode
+import io.github.mangi.eta.config.Prefs
 import io.github.mangi.eta.data.model.AssistantOverlaySettings
 import io.github.mangi.eta.data.model.ReasoningEffort
 import io.github.mangi.eta.data.model.enabledModel
@@ -29,20 +52,41 @@ import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal fun AssistantOverlaySettingsScreen(
     onBack: () -> Unit,
+    onOpenActiveTasks: () -> Unit = {},
 ) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val providers by ProviderRepository.providersFlow().collectAsStateWithLifecycle(initialValue = emptyList())
     val primaryProviderId by RuntimeConfigRepository.selectedProviderIdFlow().collectAsStateWithLifecycle(initialValue = null)
     val primaryModelId by RuntimeConfigRepository.selectedModelIdFlow().collectAsStateWithLifecycle(initialValue = null)
     val overlaySettings by RuntimeConfigRepository.assistantOverlaySettingsFlow()
         .collectAsStateWithLifecycle(initialValue = AssistantOverlaySettings())
+
+    val agentPrefs = remember(context) {
+        Prefs.initLocal(context)
+        context.applicationContext.getSharedPreferences("eta_agent_preferences", Context.MODE_PRIVATE)
+    }
+    var topCapsuleEnabled by remember {
+        mutableStateOf(
+            agentPrefs.getBoolean(
+                Prefs.Keys.AGENT_VIRTUAL_DISPLAY_TOP_CAPSULE_ENABLED,
+                Prefs.Keys.BOOLEAN_DEFAULTS[Prefs.Keys.AGENT_VIRTUAL_DISPLAY_TOP_CAPSULE_ENABLED] ?: true,
+            ),
+        )
+    }
+    var quickSettingsTileEnabled by remember {
+        mutableStateOf(EtaFloatingCapsuleTileService.isAvailable(context))
+    }
 
     LaunchedEffect(Unit) {
         RuntimeConfigRepository.ensureDefaults(EtaApp.serviceInstance)
@@ -95,6 +139,7 @@ internal fun AssistantOverlaySettingsScreen(
     }
 
     var showModelSheet by remember { mutableStateOf(false) }
+    var showArcEntriesSheet by remember { mutableStateOf(false) }
 
     val onSelectModel: (String?) -> Unit = { modelId ->
         showModelSheet = false
@@ -121,6 +166,69 @@ internal fun AssistantOverlaySettingsScreen(
                 overlaySettings.copy(reasoningEffort = chosen?.wireValue),
             )
         }
+    }
+
+    val overlayPermissionPrompt = stringResource(R.string.floating_capsule_permission_needed)
+    val modeEntries = FloatingCapsuleMode.entries
+    val modeLabels = listOf(
+        stringResource(R.string.floating_capsule_mode_off),
+        stringResource(R.string.floating_capsule_mode_tasks),
+        stringResource(R.string.floating_capsule_mode_always),
+    )
+    val selectedModeIndex = modeEntries.indexOf(overlaySettings.resolvedFloatingBallMode).coerceAtLeast(0)
+
+    val onModeChange: (Int) -> Unit = { index ->
+        val nextMode = modeEntries.getOrElse(index) { FloatingCapsuleMode.OFF }
+        val active = nextMode != FloatingCapsuleMode.OFF
+        if (active && !Settings.canDrawOverlays(context)) {
+            Toast.makeText(context, overlayPermissionPrompt, Toast.LENGTH_SHORT).show()
+            runCatching {
+                context.startActivity(
+                    Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:${context.packageName}"),
+                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            }
+        } else {
+            scope.launch {
+                RuntimeConfigRepository.setAssistantOverlaySettings(
+                    overlaySettings.copy(
+                        floatingBallEnabled = active,
+                        floatingBallMode = nextMode.wireValue,
+                    ),
+                )
+                EtaFloatingCapsuleService.syncWithSettings(context, active)
+            }
+        }
+    }
+
+    val opacityEntries = FloatingCapsuleIdleOpacity.entries
+    val opacityLabels = opacityEntries.map { "${it.percent}%" }
+    val selectedOpacityIndex = opacityEntries.indexOf(overlaySettings.resolvedIdleOpacity).coerceAtLeast(0)
+
+    val scaleEntries = FloatingCapsuleCardScale.entries
+    val scaleLabels = listOf(
+        stringResource(R.string.floating_capsule_card_size_small),
+        stringResource(R.string.floating_capsule_card_size_normal),
+        stringResource(R.string.floating_capsule_card_size_large),
+        stringResource(R.string.floating_capsule_card_size_xlarge),
+    )
+    val selectedScaleIndex = scaleEntries.indexOf(overlaySettings.resolvedCardScale).coerceAtLeast(0)
+
+    val currentArcSlots = overlaySettings.resolvedArcSlots
+    val arcSummary = currentArcSlots.joinToString(" · ") { arcActionLabel(it, context) }
+
+    val onTopCapsuleToggle: (Boolean) -> Unit = { enabled ->
+        topCapsuleEnabled = enabled
+        agentPrefs.edit()
+            .putBoolean(Prefs.Keys.AGENT_VIRTUAL_DISPLAY_TOP_CAPSULE_ENABLED, enabled)
+            .apply()
+    }
+
+    val onQuickTileToggle: (Boolean) -> Unit = { enabled ->
+        EtaFloatingCapsuleTileService.setAvailable(context, enabled)
+        quickSettingsTileEnabled = EtaFloatingCapsuleTileService.isAvailable(context)
     }
 
     val pageTitle = stringResource(R.string.assistant_overlay_settings_title)
@@ -150,8 +258,145 @@ internal fun AssistantOverlaySettingsScreen(
                     onSelectModel = onSelectModel,
                 )
             }
+            GlassBottomSheet(
+                show = showArcEntriesSheet,
+                backdrop = currentGlassOverlayBackdrop(),
+                progressiveBlur = false,
+                title = stringResource(R.string.floating_capsule_arc_entries_title),
+                onDismissRequest = { showArcEntriesSheet = false },
+                insideMargin = DpSize(0.dp, 0.dp),
+            ) { _ ->
+                ArcEntriesPickerContent(
+                    selectedSlots = currentArcSlots,
+                    onToggleSlot = { candidate ->
+                        val next = currentArcSlots.toMutableList()
+                        if (candidate in next) {
+                            if (next.size > FloatingArcSlotCodec.SLOT_COUNT) {
+                                next.remove(candidate)
+                            }
+                        } else {
+                            if (next.size >= FloatingArcSlotCodec.SLOT_COUNT) {
+                                next.removeAt(next.lastIndex)
+                            }
+                            next.add(candidate)
+                        }
+                        if (next.size == FloatingArcSlotCodec.SLOT_COUNT) {
+                            scope.launch {
+                                RuntimeConfigRepository.setAssistantOverlaySettings(
+                                    overlaySettings.copy(
+                                        floatingBallArcEntries = FloatingArcSlotCodec.format(next),
+                                    ),
+                                )
+                            }
+                        }
+                    },
+                )
+            }
         },
     ) {
+        item(key = "floating_capsule_group") {
+            SmallTitle(stringResource(R.string.floating_capsule_settings_group))
+            Card(
+                modifier = Modifier
+                    .padding(horizontal = 12.dp)
+                    .padding(bottom = 12.dp),
+            ) {
+                GlassDropdownPreference(
+                    title = stringResource(R.string.floating_capsule_mode_title),
+                    items = modeLabels,
+                    selectedIndex = selectedModeIndex,
+                    backdrop = currentGlassOverlayBackdrop(),
+                    onSelectedIndexChange = onModeChange,
+                )
+                ArrowPreference(
+                    title = stringResource(R.string.floating_capsule_arc_entries_title),
+                    summary = arcSummary,
+                    onClick = { showArcEntriesSheet = true },
+                )
+                GlassDropdownPreference(
+                    title = stringResource(R.string.floating_capsule_idle_opacity_title),
+                    items = opacityLabels,
+                    selectedIndex = selectedOpacityIndex,
+                    backdrop = currentGlassOverlayBackdrop(),
+                    onSelectedIndexChange = { idx ->
+                        val chosen = opacityEntries.getOrElse(idx) { FloatingCapsuleIdleOpacity.DEFAULT }
+                        scope.launch {
+                            RuntimeConfigRepository.setAssistantOverlaySettings(
+                                overlaySettings.copy(floatingBallIdleOpacity = chosen.percent),
+                            )
+                        }
+                    },
+                )
+                GlassDropdownPreference(
+                    title = stringResource(R.string.floating_capsule_card_size_title),
+                    items = scaleLabels,
+                    selectedIndex = selectedScaleIndex,
+                    backdrop = currentGlassOverlayBackdrop(),
+                    onSelectedIndexChange = { idx ->
+                        val chosen = scaleEntries.getOrElse(idx) { FloatingCapsuleCardScale.DEFAULT }
+                        scope.launch {
+                            RuntimeConfigRepository.setAssistantOverlaySettings(
+                                overlaySettings.copy(floatingBallCardScale = chosen.wireValue),
+                            )
+                        }
+                    },
+                )
+                SwitchPreference(
+                    title = stringResource(R.string.floating_capsule_hide_at_edge_title),
+                    summary = stringResource(R.string.floating_capsule_hide_at_edge_summary),
+                    checked = overlaySettings.floatingBallHideAtEdge,
+                    onCheckedChange = { checked ->
+                        scope.launch {
+                            RuntimeConfigRepository.setAssistantOverlaySettings(
+                                overlaySettings.copy(floatingBallHideAtEdge = checked),
+                            )
+                        }
+                    },
+                )
+                SwitchPreference(
+                    title = stringResource(R.string.floating_capsule_hide_fullscreen_title),
+                    summary = stringResource(R.string.floating_capsule_hide_fullscreen_summary),
+                    checked = overlaySettings.floatingBallHideFullscreen,
+                    onCheckedChange = { checked ->
+                        scope.launch {
+                            RuntimeConfigRepository.setAssistantOverlaySettings(
+                                overlaySettings.copy(floatingBallHideFullscreen = checked),
+                            )
+                        }
+                    },
+                )
+                SwitchPreference(
+                    title = stringResource(R.string.floating_capsule_tile_toggle_title),
+                    summary = stringResource(R.string.floating_capsule_tile_toggle_summary),
+                    checked = quickSettingsTileEnabled,
+                    onCheckedChange = onQuickTileToggle,
+                )
+                SwitchPreference(
+                    title = stringResource(R.string.virtual_display_auto_mute_title),
+                    summary = stringResource(R.string.virtual_display_auto_mute_summary),
+                    checked = overlaySettings.virtualDisplayAutoMute,
+                    onCheckedChange = { checked ->
+                        scope.launch {
+                            RuntimeConfigRepository.setAssistantOverlaySettings(
+                                overlaySettings.copy(virtualDisplayAutoMute = checked),
+                            )
+                        }
+                    },
+                )
+                SwitchPreference(
+                    title = stringResource(R.string.virtual_display_top_capsule_toggle_title),
+                    summary = stringResource(R.string.virtual_display_top_capsule_toggle_summary),
+                    checked = topCapsuleEnabled,
+                    onCheckedChange = onTopCapsuleToggle,
+                )
+                ArrowPreference(
+                    title = stringResource(R.string.active_tasks_title),
+                    summary = stringResource(R.string.active_tasks_settings_summary),
+                    onClick = onOpenActiveTasks,
+                )
+            }
+        }
+
         item(key = "assistant_overlay_settings_group") {
             SmallTitle(groupTitle)
             Card(
@@ -180,7 +425,160 @@ internal fun AssistantOverlaySettingsScreen(
                     )
                 }
             }
-            FooterHint(text = noteText)
+        }
+
+        if (BuildConfig.DEBUG) {
+            item(key = "floating_capsule_debug_preview_group") {
+                SmallTitle(stringResource(R.string.floating_capsule_debug_preview_title))
+                Card(
+                    modifier = Modifier
+                        .padding(horizontal = 12.dp)
+                        .padding(bottom = 12.dp),
+                ) {
+                    val launchDemo: (String, Intent.() -> Unit) -> Unit = { action, extras ->
+                        if (action != EtaFloatingCapsuleService.ACTION_DEBUG_DEMO_PIP &&
+                            action != EtaFloatingCapsuleService.ACTION_DEBUG_CLEAR_DEMO &&
+                            !Settings.canDrawOverlays(context)
+                        ) {
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.floating_capsule_permission_needed),
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        } else {
+                            runCatching {
+                                context.startService(
+                                    Intent(context, EtaFloatingCapsuleService::class.java).apply {
+                                        this.action = action
+                                        extras()
+                                    },
+                                )
+                            }
+                        }
+                    }
+                    ArrowPreference(
+                        title = stringResource(R.string.floating_capsule_debug_edge_tab),
+                        onClick = { launchDemo(EtaFloatingCapsuleService.ACTION_DEBUG_DEMO_EDGE_TAB) {} },
+                    )
+                    ArrowPreference(
+                        title = stringResource(R.string.floating_capsule_debug_arc_idle),
+                        onClick = { launchDemo(EtaFloatingCapsuleService.ACTION_DEBUG_DEMO_ARC_IDLE) {} },
+                    )
+                    ArrowPreference(
+                        title = stringResource(R.string.floating_capsule_debug_arc_active),
+                        onClick = { launchDemo(EtaFloatingCapsuleService.ACTION_DEBUG_DEMO_ARC_ACTIVE) {} },
+                    )
+                    ArrowPreference(
+                        title = stringResource(R.string.floating_capsule_debug_card_running),
+                        onClick = {
+                            launchDemo(EtaFloatingCapsuleService.ACTION_DEBUG_DEMO_TASK_CARD) {
+                                putExtra(
+                                    EtaFloatingCapsuleService.EXTRA_DEBUG_INITIAL_STATE,
+                                    EtaFloatingCapsuleService.DEBUG_STATE_RUNNING,
+                                )
+                            }
+                        },
+                    )
+                    ArrowPreference(
+                        title = stringResource(R.string.floating_capsule_debug_card_paused),
+                        onClick = {
+                            launchDemo(EtaFloatingCapsuleService.ACTION_DEBUG_DEMO_TASK_CARD) {
+                                putExtra(
+                                    EtaFloatingCapsuleService.EXTRA_DEBUG_INITIAL_STATE,
+                                    EtaFloatingCapsuleService.DEBUG_STATE_PAUSED,
+                                )
+                            }
+                        },
+                    )
+                    ArrowPreference(
+                        title = stringResource(R.string.floating_capsule_debug_pip_running),
+                        summary = stringResource(R.string.floating_capsule_debug_pip_hint),
+                        onClick = {
+                            launchDemo(EtaFloatingCapsuleService.ACTION_DEBUG_DEMO_PIP) {
+                                putExtra(EtaFloatingCapsuleService.EXTRA_DEBUG_USER_CONTROLLING, false)
+                            }
+                        },
+                    )
+                    ArrowPreference(
+                        title = stringResource(R.string.floating_capsule_debug_pip_takeover),
+                        summary = stringResource(R.string.floating_capsule_debug_pip_hint),
+                        onClick = {
+                            launchDemo(EtaFloatingCapsuleService.ACTION_DEBUG_DEMO_PIP) {
+                                putExtra(EtaFloatingCapsuleService.EXTRA_DEBUG_USER_CONTROLLING, true)
+                            }
+                        },
+                    )
+                    ArrowPreference(
+                        title = stringResource(R.string.floating_capsule_debug_clear),
+                        onClick = { launchDemo(EtaFloatingCapsuleService.ACTION_DEBUG_CLEAR_DEMO) {} },
+                    )
+                }
+            }
+        }
+
+        item(key = "assistant_overlay_settings_note") {
+            FooterHint(noteText)
         }
     }
+}
+
+@Composable
+private fun ArcEntriesPickerContent(
+    selectedSlots: List<FloatingArcAction>,
+    onToggleSlot: (FloatingArcAction) -> Unit,
+) {
+    val context = LocalContext.current
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.floating_capsule_arc_entries_hint),
+            fontSize = 12.sp,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        )
+        FloatingArcSlotCodec.CANDIDATES.forEach { candidate ->
+            val index = selectedSlots.indexOf(candidate)
+            val selected = index >= 0
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onToggleSlot(candidate) }
+                    .padding(vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = arcActionLabel(candidate, context),
+                    fontSize = 15.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (selected) {
+                        MiuixTheme.colorScheme.primary
+                    } else {
+                        MiuixTheme.colorScheme.onSurface
+                    },
+                )
+                Text(
+                    text = if (selected) "#${index + 1}" else stringResource(R.string.floating_capsule_arc_entry_tap_replace),
+                    fontSize = 12.sp,
+                    color = if (selected) {
+                        MiuixTheme.colorScheme.primary
+                    } else {
+                        MiuixTheme.colorScheme.onSurfaceVariantSummary
+                    },
+                )
+            }
+        }
+    }
+}
+
+private fun arcActionLabel(action: FloatingArcAction, context: Context): String = when (action) {
+    FloatingArcAction.PROGRESS -> context.getString(R.string.floating_capsule_action_progress)
+    FloatingArcAction.ASK_SCREEN -> context.getString(R.string.floating_capsule_action_ask_screen)
+    FloatingArcAction.VOICE -> context.getString(R.string.floating_capsule_action_voice)
+    FloatingArcAction.TYPE -> context.getString(R.string.floating_capsule_action_type)
+    FloatingArcAction.OPEN_APP -> context.getString(R.string.floating_capsule_action_open_app)
+    FloatingArcAction.HIDE -> context.getString(R.string.floating_capsule_action_hide)
 }

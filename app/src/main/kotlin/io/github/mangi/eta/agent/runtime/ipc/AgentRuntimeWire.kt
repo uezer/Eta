@@ -105,6 +105,12 @@ internal object AgentRuntimeWire {
     /** service -> client：返回 steering 是否已被当前活跃 run 接纳及分配的补充序号。 */
     const val MSG_STEER_RESPONSE = 19
 
+    /** client -> service：暂停指定运行的手机 GUI 操作。 */
+    const val MSG_PAUSE = 20
+
+    /** client -> service：恢复已暂停的手机 GUI 操作。 */
+    const val MSG_RESUME = 21
+
     private const val MODULE_PACKAGE = "io.github.mangi.eta"
     private const val SERVICE_CLASS = "io.github.mangi.eta.agent.runtime.AgentRuntimeService"
 
@@ -220,6 +226,11 @@ internal object AgentRuntimeWire {
         val phase: RunPhase = RunPhase.Running,
         val operation: String = OP_CHAT,
         val handoffSource: String = "",
+        val statusText: String = "",
+        val startedAtEpochMs: Long = 0L,
+        val virtualDisplayActive: Boolean = false,
+        val targetAppPackage: String = "",
+        val waitingForPackage: String = "",
     )
 
     /**
@@ -666,6 +677,11 @@ internal object AgentRuntimeWire {
                 putString("phase", run.phase.wireValue)
                 putString("operation", run.operation)
                 putString("handoff_source", run.handoffSource)
+                putString("status_text", run.statusText)
+                putLong("started_at_epoch_ms", run.startedAtEpochMs)
+                putBoolean("virtual_display_active", run.virtualDisplayActive)
+                putString("target_app_package", run.targetAppPackage)
+                putString("waiting_for_package", run.waitingForPackage)
             }
         }))
     }
@@ -679,6 +695,11 @@ internal object AgentRuntimeWire {
                 phase = RunPhase.fromWireValue(item.getString("phase").orEmpty()),
                 operation = item.getString("operation") ?: OP_CHAT,
                 handoffSource = item.getString("handoff_source").orEmpty(),
+                statusText = item.getString("status_text").orEmpty(),
+                startedAtEpochMs = item.getLong("started_at_epoch_ms", 0L),
+                virtualDisplayActive = item.getBoolean("virtual_display_active", false),
+                targetAppPackage = item.getString("target_app_package").orEmpty(),
+                waitingForPackage = item.getString("waiting_for_package").orEmpty(),
             )
         }
 

@@ -34,6 +34,9 @@ internal class RuntimeRunRegistry(private val capacity: Int = MAX_ACTIVE_RUNS) {
         @Volatile var preparing: Boolean = true
             private set
         @Volatile var guiStatus: GuiControlStatus? = null
+        @Volatile var virtualDisplayActive: Boolean = false
+        @Volatile var targetAppPackage: String = ""
+        @Volatile var waitingForPackage: String = ""
         var overlayState: AgentOverlayState = AgentOverlayState.Initial
         var hasExecutedForegroundTool: Boolean = false
         var completedContext: CompletedContext? = null
@@ -120,6 +123,11 @@ internal class RuntimeRunRegistry(private val capacity: Int = MAX_ACTIVE_RUNS) {
                 session.controller.isPaused -> AgentRuntimeWire.RunPhase.Paused
                 else -> AgentRuntimeWire.RunPhase.Running
             },
+            statusText = overlayState.detailText.ifBlank { overlayState.thought },
+            startedAtEpochMs = startedAtEpochMs,
+            virtualDisplayActive = virtualDisplayActive,
+            targetAppPackage = targetAppPackage,
+            waitingForPackage = waitingForPackage,
         )
     }
 

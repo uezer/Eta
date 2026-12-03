@@ -89,6 +89,7 @@ import io.github.mangi.eta.ui.screens.mcp.McpServersScreen
 import io.github.mangi.eta.ui.screens.memory.AgentMemoryScreen
 import io.github.mangi.eta.ui.screens.permissions.PermissionHealthScreen
 import io.github.mangi.eta.ui.screens.settings.AssistantOverlaySettingsScreen
+import io.github.mangi.eta.ui.screens.tasks.ActiveTasksScreen
 import io.github.mangi.eta.ui.screens.settings.ConversationTitleSettingsScreen
 import io.github.mangi.eta.ui.screens.skills.AgentSkillsScreen
 import io.github.mangi.eta.ui.screens.subagent.SubagentSettingsScreen
@@ -146,6 +147,8 @@ fun AgentAppRoot(
     openSpeechSettings: Boolean = false,
     openTerminal: Boolean = false,
     onTerminalOpened: () -> Unit = {},
+    openActiveTasks: Boolean = false,
+    onActiveTasksOpened: () -> Unit = {},
     onSpeechSettingsOpened: () -> Unit = {},
     onAssistantConversationOpened: (Boolean) -> Unit = {},
 ) {
@@ -163,6 +166,12 @@ fun AgentAppRoot(
         if (openTerminal) {
             if (backStack.lastOrNull() != AppRoute.Terminal) backStack.add(AppRoute.Terminal)
             onTerminalOpened()
+        }
+    }
+    LaunchedEffect(openActiveTasks) {
+        if (openActiveTasks) {
+            if (backStack.lastOrNull() != AppRoute.ActiveTasks) backStack.add(AppRoute.ActiveTasks)
+            onActiveTasksOpened()
         }
     }
     val navigator = remember(backStack) { AgentNavigator(backStack) }
@@ -531,7 +540,22 @@ fun AgentAppRoot(
                         ConversationTitleSettingsScreen(onBack = ::popRoute)
                     }
                     entry<AppRoute.AssistantOverlaySettings>(swipeDismiss = activeSwipeDismiss) {
-                        AssistantOverlaySettingsScreen(onBack = ::popRoute)
+                        AssistantOverlaySettingsScreen(
+                            onBack = ::popRoute,
+                            onOpenActiveTasks = { pushRoute(AppRoute.ActiveTasks) },
+                        )
+                    }
+                    entry<AppRoute.ActiveTasks>(swipeDismiss = activeSwipeDismiss) {
+                        ActiveTasksScreen(
+                            onBack = ::popRoute,
+                            onOpenConversation = { conversationId ->
+                                if (conversationId.isNotBlank()) {
+                                    agentState.selectConversation(conversationId)
+                                }
+                                navigator.popToHome()
+                            },
+                            onOpenOverlaySettings = { pushRoute(AppRoute.AssistantOverlaySettings) },
+                        )
                     }
                     entry<AppRoute.Skills>(swipeDismiss = activeSwipeDismiss) {
                         LaunchedEffect(Unit) {

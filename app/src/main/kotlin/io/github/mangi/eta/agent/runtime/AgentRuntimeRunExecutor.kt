@@ -68,6 +68,8 @@ internal class AgentRuntimeRunExecutor(
     private val currentPermissions: () -> AgentRuntimePolicy.Permissions,
     private val snapshotRequest: (AgentRuntimeWire.RunRequest) -> AgentRuntimeWire.RunRequest,
     private val guiControl: GuiControlCoordinator,
+    private val appSeats: AppSeatCoordinator? = null,
+    private val onAppSeatChanged: (targetPackage: String?, waitingForPackage: String?) -> Unit = { _, _ -> },
     private val onAcceptedEvent: (AgentEvent, EntrySurfaceGuard?) -> Unit,
     private val persistArtifacts: (
         AgentRuntimeWire.RunRequest,
@@ -210,6 +212,19 @@ internal class AgentRuntimeRunExecutor(
                 browserRunId = request.runId,
                 browserSession = BrowserSessionRegistry.get(browserKey),
                 guiControl = guiRun,
+                onAcquireAppSeat = { pkg ->
+                    val seats = appSeats
+                    if (seats != null && pkg.isNotBlank()) {
+                        seats.acquire(
+                            runId = request.runId,
+                            packageName = pkg,
+                            onWaiting = { waitingPkg -> onAppSeatChanged(null, waitingPkg) },
+                            onAcquired = { acquiredPkg -> onAppSeatChanged(acquiredPkg, "") },
+                        )
+                    } else if (pkg.isNotBlank()) {
+                        onAppSeatChanged(pkg, "")
+                    }
+                },
                 imageBudgetProvider = {
                     io.github.mangi.eta.agent.media.ModelImageBudget.forProviderType(request.config.providerType)
                 },
@@ -542,6 +557,8 @@ internal class AgentRuntimeRunExecutor(
                 rewriteTargetMessageId = request.rewriteTargetMessageId,
             )
         } finally {
+            runCatching { appSeats?.releaseAll(request.runId) }
+            runCatching { onAppSeatChanged("", "") }
             runCatching { toolsBinding?.close() }
             runCatching { toolExecutor?.close() }
             runCatching { guiRun?.close() }

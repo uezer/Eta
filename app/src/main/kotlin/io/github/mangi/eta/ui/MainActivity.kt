@@ -17,8 +17,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import io.github.mangi.eta.agent.overlay.floating.EtaFloatingCapsuleService
 import io.github.mangi.eta.agent.runtime.AgentRuntimeService
 import io.github.mangi.eta.agent.voice.EtaAssistantOverlayService
+import io.github.mangi.eta.data.repository.RuntimeConfigRepository
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.data.model.AppearanceThemeMode
 import io.github.mangi.eta.data.repository.AppearanceSettingsRepository
@@ -28,6 +30,7 @@ import io.github.mangi.eta.ui.app.PredictiveBackController
 import io.github.mangi.eta.ui.app.installStartupSplash
 import java.util.Collections
 import java.util.IdentityHashMap
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -48,6 +51,10 @@ class MainActivity : ComponentActivity() {
             }
         }
         launchRequests = MainActivityLaunchRequests.restore(savedInstanceState, intent)
+        lifecycleScope.launch {
+            val overlaySettings = RuntimeConfigRepository.assistantOverlaySettingsFlow().first()
+            EtaFloatingCapsuleService.syncWithSettings(applicationContext, overlaySettings.isFloatingBallActive)
+        }
         lifecycleScope.launch {
             val initialAppearance = AppearanceSettingsRepository.settings()
             appliedPredictiveBackEnabled = initialAppearance.predictiveBackEnabled
@@ -98,8 +105,13 @@ class MainActivity : ComponentActivity() {
                         },
                         openSpeechSettings = launchRequests.speechSettings,
                         openTerminal = launchRequests.terminal,
+                        openActiveTasks = launchRequests.activeTasks,
                         onTerminalOpened = {
                             launchRequests = launchRequests.copy(terminal = false)
+                            intent?.action = null
+                        },
+                        onActiveTasksOpened = {
+                            launchRequests = launchRequests.copy(activeTasks = false)
                             intent?.action = null
                         },
                         onSpeechSettingsOpened = {
@@ -204,6 +216,7 @@ class MainActivity : ComponentActivity() {
             private set
 
         const val ACTION_OPEN_TERMINAL = "io.github.mangi.eta.action.OPEN_TERMINAL"
+        const val ACTION_OPEN_ACTIVE_TASKS = "io.github.mangi.eta.action.OPEN_ACTIVE_TASKS"
         /** 运行浮层的结果卡片回到本体：App 发起的 run 带会话 ID，直接打开该会话。 */
         const val ACTION_OPEN_CONVERSATION_ID = "io.github.mangi.eta.action.OPEN_CONVERSATION_ID"
         const val EXTRA_CONVERSATION_ID = "io.github.mangi.eta.extra.CONVERSATION_ID"

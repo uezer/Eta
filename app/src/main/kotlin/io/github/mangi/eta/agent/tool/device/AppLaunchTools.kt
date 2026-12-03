@@ -27,6 +27,7 @@ internal class AppLaunchTools(
     private val activeDisplayId: () -> Int,
     private val setActiveDisplayId: (Int) -> Unit,
     private val checkCancellation: () -> Unit,
+    private val onAcquireAppSeat: (String) -> Unit = {},
 ) {
 
     fun searchApps(args: JSONObject): String {
@@ -83,6 +84,8 @@ internal class AppLaunchTools(
                 message = "应用不可启动或未安装：${app.packageName}",
             )
         launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+        onAcquireAppSeat(app.packageName)
+        checkCancellation()
 
         if (virtualDisplayEnabled() && requestedDisplay != CanvasRoutingPolicy.RequestedDisplay.MAIN && !rootAvailable()) {
             RootAccess.awaitOrRetryIfPreviouslyGranted(context)

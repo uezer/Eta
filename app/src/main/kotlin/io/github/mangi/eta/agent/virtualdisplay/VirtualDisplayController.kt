@@ -27,6 +27,9 @@ import io.github.mangi.eta.agent.device.RootAccess
 import io.github.mangi.eta.agent.terminal.ShellProcessSupervisor
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.core.safeLogType
+import io.github.mangi.eta.data.repository.RuntimeConfigRepository
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.concurrent.thread
@@ -62,7 +65,121 @@ internal object VirtualDisplayController {
     private var displayResources: VirtualDisplaySessionResources? = null
     private var latestFullBitmap: Bitmap? = null
     private var lastUiFrameAtElapsedMs: Long = 0L
-    private val mutedPackages = linkedSetOf<String>()
+
+    @Volatile
+    private var lastAudioAppContext: Context? = null
+
+    @Volatile
+    private var lastAudioRootAvailable: () -> Boolean = { RootAccess.isGranted }
+
+    private val audioMuteController = AppAudioMuteController(
+        muteBackend = { pkg ->
+            if (!DeviceToolContract.validPackageName(pkg)) {
+                false
+            } else {
+                val appCtx = lastAudioAppContext
+                val rootFn = lastAudioRootAvailable
+                if (appCtx != null && rootFn()) {
+                    val userId = DeviceToolContract.appUserId(appCtx)
+                    thread(name = "eta-vd-audio-mute", isDaemon = true) {
+                        applyPackageAudioAppOps(pkg, userId, mute = true, rootAvailable = rootFn)
+                    }
+                    true
+                } else {
+                    mutableSnapshots.value.displayId == 9999
+                }
+            }
+        },
+        restoreBackend = { pkg ->
+            if (!DeviceToolContract.validPackageName(pkg)) {
+                false
+            } else {
+                val appCtx = lastAudioAppContext
+                val rootFn = lastAudioRootAvailable
+                if (appCtx != null && rootFn()) {
+                    val userId = DeviceToolContract.appUserId(appCtx)
+                    thread(name = "eta-vd-audio-restore", isDaemon = true) {
+                        applyPackageAudioAppOps(pkg, userId, mute = false, rootAvailable = rootFn)
+                    }
+                }
+                true
+            }
+        },
+        autoMuteEnabled = {
+            runCatching {
+                runBlocking { RuntimeConfigRepository.assistantOverlaySettingsFlow().first().virtualDisplayAutoMute }
+            }.getOrDefault(true)
+        },
+        isMutablePackage = { pkg -> DeviceToolContract.validPackageName(pkg) },
+        isOnMainDisplay = { pkg ->
+            AgentAccessibilityService.current()?.currentPackageName(Display.DEFAULT_DISPLAY) == pkg
+        },
+    )
+
+    val mutedPackages: StateFlow<Set<String>> = audioMuteController.mutedPackages
+
+    fun setDebugDemoSnapshot(active: Boolean, userControlling: Boolean = false) {
+        synchronized(lock) {
+            if (!active) {
+                if (mutableSnapshots.value.displayId == 9999) {
+                    audioMuteController.restoreAll()
+                    mutableSnapshots.value = VirtualDisplaySnapshot.Inactive
+                }
+                return
+            }
+            val bmp = Bitmap.createBitmap(360, 780, Bitmap.Config.ARGB_8888)
+            val canvas = android.graphics.Canvas(bmp)
+            val bgPaint = android.graphics.Paint().apply { color = 0xFF141824.toInt() }
+            canvas.drawRect(0f, 0f, 360f, 780f, bgPaint)
+            val cardPaint = android.graphics.Paint().apply {
+                color = 0xFF1E293B.toInt()
+                isAntiAlias = true
+            }
+            canvas.drawRoundRect(24f, 96f, 336f, 260f, 24f, 24f, cardPaint)
+            canvas.drawRoundRect(24f, 286f, 336f, 430f, 24f, 24f, cardPaint)
+            val accentPaint = android.graphics.Paint().apply {
+                color = if (userControlling) 0xFFF59E0B.toInt() else 0xFF3B82F6.toInt()
+                isAntiAlias = true
+            }
+            canvas.drawRoundRect(48f, 130f, 220f, 158f, 12f, 12f, accentPaint)
+            val textPaint = android.graphics.Paint().apply {
+                color = 0xFFE2E8F0.toInt()
+                textSize = 26f
+                isAntiAlias = true
+            }
+            canvas.drawText("WeChat · Virtual Display", 38f, 64f, textPaint)
+            textPaint.textSize = 20f
+            textPaint.color = 0xFF94A3B8.toInt()
+            canvas.drawText(
+                if (userControlling) "User Taking Over (Tap Pill)" else "Demo Live Frame (Tap to Take Over)",
+                38f,
+                214f,
+                textPaint,
+            )
+            canvas.drawText(
+                if (userControlling) "Audio Released for Takeover" else "Audio Muted · Auto Restore",
+                38f,
+                360f,
+                textPaint,
+            )
+            mutableSnapshots.value = VirtualDisplaySnapshot(
+                active = true,
+                displayId = 9999,
+                width = 1080,
+                height = 2340,
+                appName = "微信",
+                packageName = "com.tencent.mm",
+                userControlling = userControlling,
+                frame = bmp.asImageBitmap(),
+                frameSequence = frameSequenceGenerator.incrementAndGet(),
+            )
+            if (userControlling) {
+                audioMuteController.releaseForTakeover("com.tencent.mm")
+            } else {
+                audioMuteController.muteAgainByUser("com.tencent.mm")
+            }
+        }
+    }
 
     fun isBackendAvailable(rootAvailable: Boolean, lsposedAvailable: Boolean): Boolean =
         rootAvailable || lsposedAvailable
@@ -72,11 +189,19 @@ internal object VirtualDisplayController {
     }
 
     fun setUserControlling(controlling: Boolean) {
-        synchronized(lock) {
+        val targetPkg = synchronized(lock) {
             val current = mutableSnapshots.value
             if (!current.active || current.userControlling == controlling) return
             mutableSnapshots.value = current.copy(userControlling = controlling)
             if (controlling) highFrequencyPreview = true
+            current.packageName
+        }
+        if (targetPkg.isNotBlank()) {
+            if (controlling) {
+                audioMuteController.releaseForTakeover(targetPkg)
+            } else {
+                audioMuteController.opened(targetPkg)
+            }
         }
     }
 
@@ -213,7 +338,9 @@ internal object VirtualDisplayController {
         val displayId = ensureVirtualDisplay(context, rootAvailable) ?: return null
         checkCancellation()
         val appContext = context.applicationContext
-        mutePackageAudioFocusIfPossible(appContext, packageName, rootAvailable)
+        lastAudioAppContext = appContext
+        lastAudioRootAvailable = rootAvailable
+        audioMuteController.beforeOpen(packageName)
 
         var launchedByRoot = false
         if (rootAvailable()) {
@@ -245,8 +372,12 @@ internal object VirtualDisplayController {
                 }
                 false
             }
-            if (!startedInProcess) return null
+            if (!startedInProcess) {
+                audioMuteController.notOpened(packageName)
+                return null
+            }
         }
+        audioMuteController.opened(packageName)
 
         synchronized(lock) {
             val current = mutableSnapshots.value
@@ -527,11 +658,11 @@ internal object VirtualDisplayController {
             sessionState.invalidate()
             highFrequencyPreview = false
             mutableSnapshots.value = VirtualDisplaySnapshot.Inactive
-            if (context != null && mutedPackages.isNotEmpty()) {
-                restoreMutedPackages(context.applicationContext, rootAvailable)
-            } else {
-                mutedPackages.clear()
+            if (context != null) {
+                lastAudioAppContext = context.applicationContext
+                lastAudioRootAvailable = rootAvailable
             }
+            audioMuteController.restoreAll()
             val detached = displayResources
             displayResources = null
             latestFullBitmap?.let { if (!it.isRecycled) it.recycle() }
@@ -758,56 +889,56 @@ internal object VirtualDisplayController {
         return false
     }
 
+    fun togglePackageMute(
+        context: Context,
+        packageName: String,
+        rootAvailable: () -> Boolean = { RootAccess.isGranted },
+    ) {
+        if (!DeviceToolContract.validPackageName(packageName)) return
+        lastAudioAppContext = context.applicationContext
+        lastAudioRootAvailable = rootAvailable
+        if (audioMuteController.isPackageMuted(packageName)) {
+            audioMuteController.unmuteByUser(packageName)
+        } else {
+            audioMuteController.muteAgainByUser(packageName)
+        }
+    }
+
+    private fun applyPackageAudioAppOps(
+        packageName: String,
+        userId: Int,
+        mute: Boolean,
+        rootAvailable: () -> Boolean,
+    ) {
+        val mode = if (mute) "ignore" else "allow"
+        val exec = BoundedRootCommandExecutor(AndroidAgentLogger, rootAvailable = rootAvailable)
+        try {
+            val quoted = DeviceToolContract.quote(packageName)
+            exec.execute("cmd appops set --user $userId $quoted PLAY_AUDIO $mode", timeoutMillis = 3_000L)
+            exec.execute("cmd appops set --user $userId $quoted TAKE_AUDIO_FOCUS $mode", timeoutMillis = 3_000L)
+        } catch (_: Throwable) {
+        } finally {
+            exec.close()
+        }
+    }
+
     private fun mutePackageAudioFocusIfPossible(
         context: Context,
         packageName: String,
         rootAvailable: () -> Boolean,
     ) {
-        if (!rootAvailable() || !DeviceToolContract.validPackageName(packageName)) return
-        val added = synchronized(lock) { mutedPackages.add(packageName) }
-        if (!added) return
-        val userId = DeviceToolContract.appUserId(context)
-        thread(name = "eta-vd-audio-shield", isDaemon = true) {
-            val exec = BoundedRootCommandExecutor(AndroidAgentLogger, rootAvailable = rootAvailable)
-            try {
-                exec.execute(
-                    "cmd appops set --user $userId ${DeviceToolContract.quote(packageName)} TAKE_AUDIO_FOCUS ignore",
-                    timeoutMillis = 3_000L,
-                )
-            } catch (_: Throwable) {
-                // 忽略部分 ROM appops 差异
-            } finally {
-                exec.close()
-            }
-        }
+        lastAudioAppContext = context.applicationContext
+        lastAudioRootAvailable = rootAvailable
+        audioMuteController.opened(packageName)
     }
 
     private fun restoreMutedPackages(
         context: Context,
         rootAvailable: () -> Boolean,
     ) {
-        val toRestore = synchronized(lock) {
-            val copy = mutedPackages.toList()
-            mutedPackages.clear()
-            copy
-        }
-        if (toRestore.isEmpty() || !rootAvailable()) return
-        val userId = DeviceToolContract.appUserId(context)
-        thread(name = "eta-vd-audio-restore", isDaemon = true) {
-            val exec = BoundedRootCommandExecutor(AndroidAgentLogger, rootAvailable = rootAvailable)
-            try {
-                for (pkg in toRestore) {
-                    if (!DeviceToolContract.validPackageName(pkg)) continue
-                    exec.execute(
-                        "cmd appops set --user $userId ${DeviceToolContract.quote(pkg)} TAKE_AUDIO_FOCUS allow",
-                        timeoutMillis = 3_000L,
-                    )
-                }
-            } catch (_: Throwable) {
-            } finally {
-                exec.close()
-            }
-        }
+        lastAudioAppContext = context.applicationContext
+        lastAudioRootAvailable = rootAvailable
+        audioMuteController.restoreAll()
     }
 
     private fun resolvePhysicalDisplayMetrics(context: Context): Triple<Int, Int, Int> {
