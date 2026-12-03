@@ -1693,4 +1693,6 @@
   <string name="steer_action_withdraw">撤回</string>
   <string name="steer_withdraw_failed_consumed">助手已读取该插话，无法撤回</string>
   <string name="steer_edit_clear_input_first">请先清空输入框再编辑插话</string>
+  <string name="settings_batch_pacing_title">批量操作节流与防限流</string>
+  <string name="settings_batch_pacing_summary">同应用/同站点连续操作自动插入随机间隔，命中风控或限流文案自动熔断并回报</string>
 </resources>

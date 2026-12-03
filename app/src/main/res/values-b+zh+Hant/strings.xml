@@ -1590,4 +1590,6 @@
   <string name="steer_action_withdraw">撤回</string>
   <string name="steer_withdraw_failed_consumed">助手已讀取該插話，無法撤回</string>
   <string name="steer_edit_clear_input_first">請先清空輸入框再編輯插話</string>
+  <string name="settings_batch_pacing_title">批次操作節流與防限流</string>
+  <string name="settings_batch_pacing_summary">同應用/同站點連續操作自動插入隨機間隔，命中風控或限流文案自動熔斷並回報</string>
 </resources>

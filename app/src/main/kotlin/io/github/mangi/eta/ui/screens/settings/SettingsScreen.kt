@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.AccessibilityNew
 import androidx.compose.material.icons.rounded.AccountTree
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.BrightnessHigh
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.ChatBubble
@@ -544,6 +545,15 @@ private fun SettingsPageContent(
                     title = stringResource(R.string.settings_auto_compaction),
                     key = Prefs.Keys.AGENT_AUTO_COMPACTION_ENABLED,
                     icon = Icons.Rounded.Compress,
+                    history = enhancementHistory,
+                )
+                SwitchPref(
+                    context = context,
+                    prefs = agentPrefs,
+                    title = stringResource(R.string.settings_batch_pacing_title),
+                    summary = stringResource(R.string.settings_batch_pacing_summary),
+                    key = Prefs.Keys.AGENT_BATCH_PACING_ENABLED,
+                    icon = Icons.Rounded.Speed,
                     history = enhancementHistory,
                 )
                 ContextWindowBudgetPref(prefs = agentPrefs)

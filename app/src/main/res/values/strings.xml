@@ -1712,4 +1712,6 @@
   <string name="steer_action_withdraw">Withdraw</string>
   <string name="steer_withdraw_failed_consumed">Assistant has already read this message</string>
   <string name="steer_edit_clear_input_first">Clear the input box before editing</string>
+  <string name="settings_batch_pacing_title">Batch Pacing &amp; Rate-Limit Guard</string>
+  <string name="settings_batch_pacing_summary">Add human-like randomized gaps for repeated actions on the same app or site and auto-stop on rate-limit notices</string>
 </resources>

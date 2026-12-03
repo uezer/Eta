@@ -46,6 +46,7 @@ internal object Prefs {
         const val AGENT_THINKING_ENABLED = "agent_thinking_enabled"
         const val AGENT_DEFAULT_REASONING_EFFORT = "agent_default_reasoning_effort"
         const val AGENT_AUTO_COMPACTION_ENABLED = "agent_auto_compaction_enabled"
+        const val AGENT_BATCH_PACING_ENABLED = "agent_batch_pacing_enabled"
         const val AGENT_CUSTOM_CONTEXT_WINDOW_TOKENS = "agent_custom_context_window_tokens"
         const val AGENT_COMPACTION_TRIGGER_TOKENS = "agent_compaction_trigger_tokens"
         const val AGENT_SERVICE_TIER = "agent_service_tier"

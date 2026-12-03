@@ -104,6 +104,7 @@ internal class AgentRuntimeRunExecutor(
         var cancelled = false
         var checkpointRecorder: AgentRunCheckpointRecorder? = null
         val timing = AgentRunTiming(AndroidAgentLogger)
+        val batchOperationGuard = BatchOperationGuard(enabled = Prefs.isEnabled(Prefs.Keys.AGENT_BATCH_PACING_ENABLED))
 
         // 失败清理需要在 try 外拿到会话 id。
         var memoryConversationId: String? = null
@@ -449,7 +450,7 @@ internal class AgentRuntimeRunExecutor(
                     } else {
                         characterMemoryTools.execute(call)
                     }
-                } else routingExecutor.execute(call).also { result ->
+                } else batchOperationGuard.execute(call, runController) { routingExecutor.execute(call) }.also { result ->
                     if (call.name == "memory_write") {
                         runCatching { JSONObject(result.content) }.getOrNull()
                             ?.takeIf { it.optBoolean("ok") }
