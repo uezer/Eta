@@ -126,6 +126,7 @@ internal fun EtaVoicePanel(
     handoffRunning: Boolean,
     exitRequested: Boolean,
     onInputEdited: () -> Unit,
+    suggestionResIds: List<Int> = ScreenContextSuggestionEngine.defaultSuggestionResIds,
     onSuggestionClick: (String) -> Unit,
     onSubmit: () -> Unit,
     onStop: () -> Unit,
@@ -315,6 +316,7 @@ internal fun EtaVoicePanel(
                 maxContentHeightPx = maxContentHeightPx,
                 imeOverlapPx = imeOverlap,
                 onInputEdited = onInputEdited,
+                suggestionResIds = suggestionResIds,
                 onSuggestionClick = { suggestion ->
                     keyboard?.hide()
                     onSuggestionClick(suggestion)
@@ -353,6 +355,7 @@ private fun BoxScope.AssistantPanel(
     maxContentHeightPx: Float,
     imeOverlapPx: Int,
     onInputEdited: () -> Unit,
+    suggestionResIds: List<Int> = ScreenContextSuggestionEngine.defaultSuggestionResIds,
     onSuggestionClick: (String) -> Unit,
     keyboardVisible: Boolean,
     onSubmit: () -> Unit,
@@ -741,6 +744,7 @@ private fun BoxScope.AssistantPanel(
             onSuggestionClick = onSuggestionClick,
             colors = colors,
             visible = !hasMessages && !speech.hasFeedback,
+            suggestionResIds = suggestionResIds,
         )
         AssistantComposer(
             state = state,

@@ -84,6 +84,7 @@ import top.yukonga.miuix.kmp.squircle.LocalSquircleEnabled
 import io.github.mangi.eta.agent.voice.ui.EtaSpeechPhase
 import io.github.mangi.eta.agent.voice.ui.EtaSpeechState
 import io.github.mangi.eta.agent.voice.ui.EtaVoicePanel
+import io.github.mangi.eta.agent.voice.ui.ScreenContextSuggestionEngine
 import io.github.mangi.eta.agent.voice.ui.EtaVoicePhase
 import io.github.mangi.eta.agent.voice.ui.EtaVoiceUiState
 import androidx.compose.runtime.getValue
@@ -150,6 +151,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
     private var entryEntranceComplete by mutableStateOf(false)
     private var entryContentReady = false
     private var entryScreenContext: EtaAssistantScreenContext? = null
+    private var contextualSuggestionResIds by mutableStateOf(ScreenContextSuggestionEngine.defaultSuggestionResIds)
     private var hiddenForForegroundOperation = false
     private var handoffInProgress by mutableStateOf(false)
     private var handoffExitRequested by mutableStateOf(false)
@@ -243,6 +245,8 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         if (isFreshVisibleEntry()) {
             if (entryScreenContext == null && screenContextId != null) {
                 entryScreenContext = EtaAssistantScreenContexts.find(screenContextId)
+                refreshContextualSuggestions()
+            refreshContextualSuggestions()
             } else if (entryScreenContext?.id != screenContextId) {
                 EtaAssistantScreenContexts.release(screenContextId)
             }
@@ -254,6 +258,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         if (entryScreenContext?.id != screenContextId) {
             EtaAssistantScreenContexts.release(entryScreenContext?.id)
             entryScreenContext = EtaAssistantScreenContexts.find(screenContextId)
+            refreshContextualSuggestions()
         }
         entryInputMode = inputMode
         removeWindow()
@@ -357,6 +362,25 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         showKeyboard()
     }
 
+    private fun refreshContextualSuggestions() {
+        val ctx = entryScreenContext
+        if (ctx == null) {
+            contextualSuggestionResIds = ScreenContextSuggestionEngine.defaultSuggestionResIds
+            return
+        }
+        val initialPkg = ctx.currentForegroundPackage()
+        contextualSuggestionResIds = ScreenContextSuggestionEngine.suggestResIds(initialPkg, ctx.peekRawText())
+        scope.launch {
+            val snap = runCatching { ctx.snapshot() }.getOrNull() ?: return@launch
+            if (entryScreenContext?.id == ctx.id) {
+                contextualSuggestionResIds = ScreenContextSuggestionEngine.suggestResIds(
+                    packageName = ctx.currentForegroundPackage(),
+                    screenText = snap.text,
+                )
+            }
+        }
+    }
+
     private fun showWindow() {
         if (windowView != null) return
         val generation = entryGeneration
@@ -412,6 +436,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
                                 speechState = EtaSpeechState()
                             }
                         },
+                        suggestionResIds = contextualSuggestionResIds,
                         onSuggestionClick = ::submitPrompt,
                         onSubmit = ::submitInput,
                         onStop = ::stopCurrentRun,

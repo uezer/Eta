@@ -1695,4 +1695,19 @@
   <string name="steer_edit_clear_input_first">请先清空输入框再编辑插话</string>
   <string name="settings_batch_pacing_title">批量操作节流与防限流</string>
   <string name="settings_batch_pacing_summary">同应用/同站点连续操作自动插入随机间隔，命中风控或限流文案自动熔断并回报</string>
+  <string name="ask_screen_chip_extract_code">提取验证码/取件码</string>
+  <string name="ask_screen_chip_summarize_notice">总结这条通知</string>
+  <string name="ask_screen_chip_add_reminder">设置提醒</string>
+  <string name="ask_screen_chip_draft_reply">帮我拟一条礼貌回复</string>
+  <string name="ask_screen_chip_summarize_chat">总结聊天要点</string>
+  <string name="ask_screen_chip_extract_todos">提取待办事项</string>
+  <string name="ask_screen_chip_compare_specs">对比参数与优缺点</string>
+  <string name="ask_screen_chip_extract_price_highlights">提取核心卖点与价格</string>
+  <string name="ask_screen_chip_worth_buying">帮我判断是否值得买</string>
+  <string name="ask_screen_chip_extract_trip_info">提取时间地点与单号</string>
+  <string name="ask_screen_chip_add_calendar">加入日程提醒</string>
+  <string name="ask_screen_chip_summarize_order">总结订单状态</string>
+  <string name="ask_screen_chip_summarize_article">总结这篇文章要点</string>
+  <string name="ask_screen_chip_explain_terms">解释专业术语</string>
+  <string name="ask_screen_chip_extract_takeaways">提炼关键结论</string>
 </resources>

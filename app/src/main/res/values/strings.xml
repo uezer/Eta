@@ -1714,4 +1714,19 @@
   <string name="steer_edit_clear_input_first">Clear the input box before editing</string>
   <string name="settings_batch_pacing_title">Batch Pacing &amp; Rate-Limit Guard</string>
   <string name="settings_batch_pacing_summary">Add human-like randomized gaps for repeated actions on the same app or site and auto-stop on rate-limit notices</string>
+  <string name="ask_screen_chip_extract_code">Extract verification / pickup code</string>
+  <string name="ask_screen_chip_summarize_notice">Summarize this notice</string>
+  <string name="ask_screen_chip_add_reminder">Set a reminder</string>
+  <string name="ask_screen_chip_draft_reply">Draft a polite reply</string>
+  <string name="ask_screen_chip_summarize_chat">Summarize chat key points</string>
+  <string name="ask_screen_chip_extract_todos">Extract action items</string>
+  <string name="ask_screen_chip_compare_specs">Compare pros, cons &amp; specs</string>
+  <string name="ask_screen_chip_extract_price_highlights">Extract price &amp; highlights</string>
+  <string name="ask_screen_chip_worth_buying">Help me decide if it is worth buying</string>
+  <string name="ask_screen_chip_extract_trip_info">Extract time, gate &amp; tracking info</string>
+  <string name="ask_screen_chip_add_calendar">Add to calendar</string>
+  <string name="ask_screen_chip_summarize_order">Summarize order status</string>
+  <string name="ask_screen_chip_summarize_article">Summarize this article</string>
+  <string name="ask_screen_chip_explain_terms">Explain key terms</string>
+  <string name="ask_screen_chip_extract_takeaways">Extract core takeaways</string>
 </resources>

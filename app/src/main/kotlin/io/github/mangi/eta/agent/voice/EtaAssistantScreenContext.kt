@@ -91,6 +91,14 @@ internal class EtaAssistantScreenContext(
         job.invokeOnCompletion { if (bitmap != null && !bitmap.isRecycled) bitmap.recycle() }
     }
 
+    fun currentForegroundPackage(): String? = synchronized(this) {
+        foregroundApps.firstOrNull()?.packageName
+    }
+
+    fun peekRawText(): String = synchronized(this) {
+        activities.values.joinToString("\n") { it.second }
+    }
+
     suspend fun snapshot(): Snapshot {
         val remaining = (WAIT_MILLIS - (SystemClock.elapsedRealtime() - startedAt)).coerceAtLeast(0)
         if (remaining > 0) withTimeoutOrNull(remaining) { ready.await() }

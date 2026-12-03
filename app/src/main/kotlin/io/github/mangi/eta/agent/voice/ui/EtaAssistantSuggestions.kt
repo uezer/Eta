@@ -52,6 +52,7 @@ internal fun EtaAssistantSuggestions(
     colors: EtaVoicePanelColors,
     modifier: Modifier = Modifier,
     visible: Boolean = true,
+    suggestionResIds: List<Int> = ScreenContextSuggestionEngine.defaultSuggestionResIds,
 ) {
     AnimatedVisibility(
         visible = visible,
@@ -72,7 +73,7 @@ internal fun EtaAssistantSuggestions(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Spacer(modifier = Modifier.width(10.dp))
-            assistantSuggestionResIds.forEachIndexed { index, resId ->
+            suggestionResIds.forEachIndexed { index, resId ->
                 val suggestion = stringResource(resId)
                 val progress = remember(resId) { Animatable(0f) }
                 val opacity = remember(resId) { Animatable(0f) }

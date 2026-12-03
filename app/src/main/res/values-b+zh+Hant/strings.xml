@@ -1592,4 +1592,19 @@
   <string name="steer_edit_clear_input_first">請先清空輸入框再編輯插話</string>
   <string name="settings_batch_pacing_title">批次操作節流與防限流</string>
   <string name="settings_batch_pacing_summary">同應用/同站點連續操作自動插入隨機間隔，命中風控或限流文案自動熔斷並回報</string>
+  <string name="ask_screen_chip_extract_code">提取驗證碼/取件碼</string>
+  <string name="ask_screen_chip_summarize_notice">總結這則通知</string>
+  <string name="ask_screen_chip_add_reminder">設定提醒</string>
+  <string name="ask_screen_chip_draft_reply">幫我擬一則禮貌回覆</string>
+  <string name="ask_screen_chip_summarize_chat">總結聊天重點</string>
+  <string name="ask_screen_chip_extract_todos">提取待辦事項</string>
+  <string name="ask_screen_chip_compare_specs">對比規格與優缺點</string>
+  <string name="ask_screen_chip_extract_price_highlights">提取核心賣點與價格</string>
+  <string name="ask_screen_chip_worth_buying">幫我判斷是否值得買</string>
+  <string name="ask_screen_chip_extract_trip_info">提取時間地點與單號</string>
+  <string name="ask_screen_chip_add_calendar">加入行事曆提醒</string>
+  <string name="ask_screen_chip_summarize_order">總結訂單狀態</string>
+  <string name="ask_screen_chip_summarize_article">總結這篇文章重點</string>
+  <string name="ask_screen_chip_explain_terms">解釋專業術語</string>
+  <string name="ask_screen_chip_extract_takeaways">提煉關鍵結論</string>
 </resources>
