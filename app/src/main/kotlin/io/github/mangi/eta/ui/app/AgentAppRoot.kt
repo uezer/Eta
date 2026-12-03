@@ -90,6 +90,7 @@ import io.github.mangi.eta.ui.screens.memory.AgentMemoryScreen
 import io.github.mangi.eta.ui.screens.permissions.PermissionHealthScreen
 import io.github.mangi.eta.ui.screens.settings.AssistantOverlaySettingsScreen
 import io.github.mangi.eta.ui.screens.knowledge.KnowledgeCatalogScreen
+import io.github.mangi.eta.ui.screens.checklists.SavedChecklistsScreen
 import io.github.mangi.eta.ui.screens.tasks.SavedTasksScreen
 import io.github.mangi.eta.ui.screens.teach.TeachScreen
 import io.github.mangi.eta.ui.screens.usage.TokenUsageScreen
@@ -567,6 +568,15 @@ fun AgentAppRoot(
                             onRunPrompt = { renderedPrompt ->
                                 navigator.popToHome()
                                 agentState.sendCurrentMessage(renderedPrompt)
+                            },
+                        )
+                    }
+                    entry<AppRoute.SavedChecklists>(swipeDismiss = activeSwipeDismiss) {
+                        SavedChecklistsScreen(
+                            onBack = ::popRoute,
+                            onMergeWithAssistant = { mergePrompt ->
+                                navigator.popToHome()
+                                agentState.sendCurrentMessage(mergePrompt)
                             },
                         )
                     }

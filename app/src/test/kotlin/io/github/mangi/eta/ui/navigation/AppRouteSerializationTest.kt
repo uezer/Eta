@@ -43,6 +43,7 @@ class AppRouteSerializationTest {
             AppRoute.KnowledgeCatalog,
             AppRoute.Teach,
             AppRoute.SavedTasks,
+            AppRoute.SavedChecklists,
             AppRoute.Characters,
             AppRoute.CharacterDetail("character"),
             AppRoute.CharacterEditor(),

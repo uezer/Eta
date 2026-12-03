@@ -1668,4 +1668,18 @@
     <string name="saved_tasks_empty_desc">將常用指令存為範本，使用 {{變數}} 標記每次填寫內容。</string>
     <string name="saved_tasks_seed_starters">載入精選範本</string>
     <string name="saved_tasks_section">已存任務 (%1$d)</string>
+    <string name="route_saved_checklists">可演進清單</string>
+    <string name="saved_checklists_settings_summary">保留最近 10 版增刪改 Diff，支援追加合併更新</string>
+    <string name="checklist_new">新增清單</string>
+    <string name="checklist_edit">編輯清單</string>
+    <string name="checklist_title_label">清單標題</string>
+    <string name="checklist_body_label">清單內容（每行一條）</string>
+    <string name="checklists_empty_title">還沒有可演進清單</string>
+    <string name="checklists_empty_desc">保留最近 10 版修訂 Diff，並可隨時讓 Eta 追加合併更新。</string>
+    <string name="checklists_seed_demo">載入示範清單</string>
+    <string name="checklists_section">清單列表 (%1$d)</string>
+    <string name="checklist_history_title">修訂歷史 · %1$s</string>
+    <string name="checklist_merge_title">追加合併更新 · %1$s</string>
+    <string name="checklist_merge_placeholder">輸入要追加或調整的資訊</string>
+    <string name="checklist_merge_send">交給 Eta 合併更新</string>
 </resources>

@@ -473,6 +473,7 @@ private fun titleForRoute(route: AppRoute?): String = when (route) {
     is AppRoute.KnowledgeCatalog -> stringResource(R.string.route_knowledge_catalog)
     is AppRoute.Teach -> stringResource(R.string.route_teach)
     is AppRoute.SavedTasks -> stringResource(R.string.route_saved_tasks)
+    is AppRoute.SavedChecklists -> stringResource(R.string.route_saved_checklists)
     is AppRoute.ActiveTasks -> stringResource(R.string.active_tasks_title)
     is AppRoute.Characters -> stringResource(R.string.conversation_dock_characters)
     is AppRoute.CharacterDetail -> stringResource(R.string.ui_misc_route_character_detail)

@@ -1790,4 +1790,18 @@
     <string name="saved_tasks_empty_desc">Save recurring prompts with {{variable}} placeholders and fill them before running.</string>
     <string name="saved_tasks_seed_starters">Load Starter Templates</string>
     <string name="saved_tasks_section">Saved Tasks (%1$d)</string>
+    <string name="route_saved_checklists">Saved Checklists</string>
+    <string name="saved_checklists_settings_summary">Evolving checklists with 10-version diff &amp; AI merge</string>
+    <string name="checklist_new">New Checklist</string>
+    <string name="checklist_edit">Edit Checklist</string>
+    <string name="checklist_title_label">Checklist title</string>
+    <string name="checklist_body_label">Items (one per line)</string>
+    <string name="checklists_empty_title">No Saved Checklists</string>
+    <string name="checklists_empty_desc">Keep reusable checklists with up to 10 revision diffs and one-tap AI merge updates.</string>
+    <string name="checklists_seed_demo">Load Demo Checklist</string>
+    <string name="checklists_section">Checklists (%1$d)</string>
+    <string name="checklist_history_title">Revision History · %1$s</string>
+    <string name="checklist_merge_title">Append &amp; Merge · %1$s</string>
+    <string name="checklist_merge_placeholder">Enter new items or changes to merge</string>
+    <string name="checklist_merge_send">Ask Eta to Merge</string>
 </resources>
