@@ -6,11 +6,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.mangi.eta.ui.components.chat.AgentChatBody
 import io.github.mangi.eta.ui.components.chat.ChatTaskTrayHost
+import io.github.mangi.eta.ui.components.chat.DeskNeedCardHost
 import io.github.mangi.eta.ui.components.chat.ChatVirtualDisplayPipHost
 import io.github.mangi.eta.ui.components.chat.AgentConversationLoadState
 import io.github.mangi.eta.ui.components.LocalRoleplayChat
@@ -115,6 +117,9 @@ internal fun AgentHomeScreen(
                     modifier = Modifier.fillMaxSize(),
                 )
                 ChatTaskTrayHost(topInset = topInset)
+                DeskNeedCardHost(
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                )
                 ChatVirtualDisplayPipHost(topInset = topInset)
                 }
             }
