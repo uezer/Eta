@@ -7,8 +7,21 @@ import android.content.SharedPreferences
 import android.net.Uri
 import android.provider.Settings
 import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.AccessibilityNew
@@ -53,9 +66,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -89,6 +107,8 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
 import top.yukonga.miuix.kmp.icon.MiuixIcons
@@ -525,6 +545,7 @@ private fun SettingsPageContent(
                     icon = Icons.Rounded.Compress,
                     history = enhancementHistory,
                 )
+                ContextWindowBudgetPref(prefs = agentPrefs)
                 ArrowPreference(
                     title = stringResource(R.string.conversation_title_settings_title),
                     startAction = { SettingsIcon(Icons.Rounded.AutoAwesome) },
@@ -874,6 +895,174 @@ private fun putBooleanSync(
     value: Boolean,
 ): Boolean =
     runCatching { prefs.edit().putBoolean(key, value).commit() }.getOrDefault(false)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ContextWindowBudgetPref(prefs: SharedPreferences?) {
+    var showDialog by remember { mutableStateOf(false) }
+    var customWindow by remember(prefs) {
+        mutableStateOf(prefs?.getInt(Prefs.Keys.AGENT_CUSTOM_CONTEXT_WINDOW_TOKENS, 0) ?: 0)
+    }
+    var triggerTokens by remember(prefs) {
+        mutableStateOf(prefs?.getInt(Prefs.Keys.AGENT_COMPACTION_TRIGGER_TOKENS, 0) ?: 0)
+    }
+
+    val summaryText = buildString {
+        append(
+            if (customWindow > 0) stringResource(R.string.settings_context_window_value, formatTokenK(customWindow))
+            else stringResource(R.string.settings_context_window_default),
+        )
+        append(" · ")
+        append(
+            if (triggerTokens > 0) stringResource(R.string.settings_compaction_trigger_value, formatTokenK(triggerTokens))
+            else stringResource(R.string.settings_compaction_trigger_default),
+        )
+    }
+
+    ArrowPreference(
+        title = stringResource(R.string.settings_context_budget_title),
+        summary = summaryText,
+        startAction = { SettingsIcon(Icons.Rounded.Tune) },
+        onClick = { showDialog = true },
+    )
+
+    if (showDialog) {
+        val windowState = remember(showDialog) {
+            TextFieldState(if (customWindow > 0) customWindow.toString() else "")
+        }
+        val triggerState = remember(showDialog) {
+            TextFieldState(if (triggerTokens > 0) triggerTokens.toString() else "")
+        }
+        val windowPresets = listOf(
+            0 to stringResource(R.string.settings_context_preset_model_default),
+            32_000 to "32K",
+            64_000 to "64K",
+            128_000 to "128K",
+            200_000 to "200K",
+        )
+        val triggerPresets = listOf(
+            0 to stringResource(R.string.settings_compaction_preset_auto_85),
+            24_000 to "24K",
+            48_000 to "48K",
+            96_000 to "96K",
+            160_000 to "160K",
+        )
+        GlassDialog(
+            show = true,
+            title = stringResource(R.string.settings_context_budget_title),
+            onDismissRequest = { showDialog = false },
+            backdrop = currentGlassOverlayBackdrop(),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = stringResource(R.string.settings_context_window_label),
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    windowPresets.forEach { (value, label) ->
+                        val active = (windowState.text.toString().trim().toIntOrNull() ?: 0) == value
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(
+                                    if (active) MiuixTheme.colorScheme.primary.copy(alpha = 0.14f)
+                                    else MiuixTheme.colorScheme.onSurface.copy(alpha = 0.06f),
+                                )
+                                .clickable(role = Role.Button) {
+                                    windowState.setTextAndPlaceCursorAtEnd(if (value > 0) value.toString() else "")
+                                }
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                        ) {
+                            Text(
+                                text = label,
+                                fontSize = 12.sp,
+                                fontWeight = if (active) FontWeight.Medium else FontWeight.Normal,
+                                color = if (active) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                }
+                TextField(
+                    state = windowState,
+                    lineLimits = TextFieldLineLimits.SingleLine,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    label = stringResource(R.string.settings_context_window_input_hint),
+                )
+                Text(
+                    text = stringResource(R.string.settings_compaction_trigger_label),
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    triggerPresets.forEach { (value, label) ->
+                        val active = (triggerState.text.toString().trim().toIntOrNull() ?: 0) == value
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(
+                                    if (active) MiuixTheme.colorScheme.primary.copy(alpha = 0.14f)
+                                    else MiuixTheme.colorScheme.onSurface.copy(alpha = 0.06f),
+                                )
+                                .clickable(role = Role.Button) {
+                                    triggerState.setTextAndPlaceCursorAtEnd(if (value > 0) value.toString() else "")
+                                }
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                        ) {
+                            Text(
+                                text = label,
+                                fontSize = 12.sp,
+                                fontWeight = if (active) FontWeight.Medium else FontWeight.Normal,
+                                color = if (active) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                }
+                TextField(
+                    state = triggerState,
+                    lineLimits = TextFieldLineLimits.SingleLine,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    label = stringResource(R.string.settings_compaction_trigger_input_hint),
+                )
+                if (BuildConfig.DEBUG) {
+                    TextButton(
+                        text = stringResource(R.string.settings_context_debug_demo),
+                        onClick = {
+                            windowState.setTextAndPlaceCursorAtEnd("64000")
+                            triggerState.setTextAndPlaceCursorAtEnd("40000")
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                DialogActions(
+                    cancelText = stringResource(R.string.action_cancel),
+                    confirmText = stringResource(R.string.action_confirm),
+                    onCancel = { showDialog = false },
+                    onConfirm = {
+                        val nextWindow = windowState.text.toString().trim().toIntOrNull()?.coerceAtLeast(0) ?: 0
+                        val nextTrigger = triggerState.text.toString().trim().toIntOrNull()?.coerceAtLeast(0) ?: 0
+                        prefs?.edit()
+                            ?.putInt(Prefs.Keys.AGENT_CUSTOM_CONTEXT_WINDOW_TOKENS, nextWindow)
+                            ?.putInt(Prefs.Keys.AGENT_COMPACTION_TRIGGER_TOKENS, nextTrigger)
+                            ?.apply()
+                        customWindow = nextWindow
+                        triggerTokens = nextTrigger
+                        showDialog = false
+                    },
+                )
+            }
+        }
+    }
+}
+
+private fun formatTokenK(tokens: Int): String =
+    if (tokens >= 1000 && tokens % 1000 == 0) "${tokens / 1000}K" else tokens.toString()
 
 private fun putStringSync(
     prefs: SharedPreferences,

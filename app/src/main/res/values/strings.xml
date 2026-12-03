@@ -1181,6 +1181,18 @@
   <string name="context_compaction">Context compaction</string>
   <string name="context_compact_action">Compact context</string>
   <string name="settings_auto_compaction">Automatic context compaction</string>
+  <string name="settings_context_budget_title">Context window &amp; compaction threshold</string>
+  <string name="settings_context_window_default">Model default window</string>
+  <string name="settings_context_window_value">Window %1$s</string>
+  <string name="settings_compaction_trigger_default">Trigger 85%</string>
+  <string name="settings_compaction_trigger_value">Trigger %1$s</string>
+  <string name="settings_context_preset_model_default">Model default</string>
+  <string name="settings_compaction_preset_auto_85">Auto 85%</string>
+  <string name="settings_context_window_label">Custom context window (Tokens, blank = model default)</string>
+  <string name="settings_context_window_input_hint">e.g. 64000 (blank = default)</string>
+  <string name="settings_compaction_trigger_label">Absolute compaction trigger (Tokens, overrides 85%)</string>
+  <string name="settings_compaction_trigger_input_hint">e.g. 40000 (blank = 85% auto)</string>
+  <string name="settings_context_debug_demo">Debug Preview: Fill 64K window + 40K trigger</string>
   <string name="voice_audio_permission">请在 Eta 应用权限中允许麦克风，然后重新唤醒；点击麦克风可打开设置</string>
   <string name="voice_use_keyboard">切换键盘输入</string>
   <string name="voice_finish_speech">结束录音并发送</string>

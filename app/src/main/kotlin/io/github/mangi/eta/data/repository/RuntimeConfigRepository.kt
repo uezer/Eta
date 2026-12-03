@@ -295,6 +295,10 @@ internal object RuntimeConfigRepository {
         val profile = ProviderConnectionProfile.forAuthMode(provider.authMode)
         val endpointMode = profile?.endpointMode ?: provider.endpointMode()
         val reasoningCapabilities = reasoningCapabilities(provider, model)
+        val customContextWindow = Prefs.localInt(Prefs.Keys.AGENT_CUSTOM_CONTEXT_WINDOW_TOKENS)
+            .takeIf { it > 0 }
+        val customCompactionTrigger = Prefs.localInt(Prefs.Keys.AGENT_COMPACTION_TRIGGER_TOKENS)
+            .takeIf { it > 0 }
         return AgentModelClient.ModelConfig(
             providerId = provider.id,
             providerName = provider.name,
@@ -305,7 +309,8 @@ internal object RuntimeConfigRepository {
             authMode = provider.authMode,
             model = model.modelId.trim(),
             modelDisplayName = model.displayName.trim(),
-            contextWindow = model.effectiveContextWindow,
+            contextWindow = customContextWindow ?: model.effectiveContextWindow,
+            compactionTriggerTokens = customCompactionTrigger,
             autoCompactionEnabled = Prefs.isEnabled(Prefs.Keys.AGENT_AUTO_COMPACTION_ENABLED),
             subagentTools = Prefs.isEnabled(Prefs.Keys.AGENT_SUBAGENT_ENABLED),
             systemPrompt = systemPrompt,

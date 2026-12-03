@@ -74,8 +74,9 @@ internal class AgentContextSession(
             }
             return
         }
-        if (!force && (!config.autoCompactionEnabled || contextWindow == null || before == null ||
-                before < contextWindow * TRIGGER_RATIO)
+        val triggerTokens = config.resolvedCompactionTriggerTokens(TRIGGER_RATIO)
+        if (!force && (!config.autoCompactionEnabled || triggerTokens == null || before == null ||
+                before < triggerTokens)
         ) {
             try {
                 publishSnapshot()

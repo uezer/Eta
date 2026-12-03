@@ -46,6 +46,8 @@ internal object Prefs {
         const val AGENT_THINKING_ENABLED = "agent_thinking_enabled"
         const val AGENT_DEFAULT_REASONING_EFFORT = "agent_default_reasoning_effort"
         const val AGENT_AUTO_COMPACTION_ENABLED = "agent_auto_compaction_enabled"
+        const val AGENT_CUSTOM_CONTEXT_WINDOW_TOKENS = "agent_custom_context_window_tokens"
+        const val AGENT_COMPACTION_TRIGGER_TOKENS = "agent_compaction_trigger_tokens"
         const val AGENT_SUBAGENT_ENABLED = "agent_subagent_enabled"
         const val AGENT_VIRTUAL_DISPLAY_ENABLED = "agent_virtual_display_enabled"
         const val AGENT_VIRTUAL_DISPLAY_TOP_CAPSULE_ENABLED = "agent_virtual_display_top_capsule_enabled"
@@ -195,6 +197,13 @@ internal object Prefs {
 
     /** Eta 设置页与 Runtime 使用的本地 Agent 配置，不依赖 LSPosed。 */
     fun localAgentPreferences(): SharedPreferences? = localAgent
+
+    fun localInt(key: String, default: Int = 0): Int =
+        localAgent?.getInt(key, default) ?: default
+
+    fun setLocalInt(key: String, value: Int) {
+        localAgent?.edit()?.putInt(key, value)?.apply()
+    }
 
     /**
      * 首次升级优先把已有 RemotePreferences 值迁入本地；之后本地值是事实源，并在框架
