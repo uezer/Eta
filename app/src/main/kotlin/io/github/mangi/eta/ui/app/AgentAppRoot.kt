@@ -893,6 +893,7 @@ fun AgentAppRoot(
                             presetId = route.presetId,
                             copyFromTaskId = route.copyFromTaskId,
                             debugDemoMultiTime = route.debugDemoMultiTime,
+                            debugDemoCondition = route.debugDemoCondition,
                             onSaved = { savedId ->
                                 if (route.taskId.isNullOrBlank()) {
                                     navigator.replace(AppRoute.ScheduledTaskDetail(savedId))

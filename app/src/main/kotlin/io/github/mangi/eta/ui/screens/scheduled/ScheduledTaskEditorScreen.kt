@@ -58,6 +58,7 @@ import io.github.mangi.eta.agent.scheduler.ScheduledTaskScheduleCalculator
 import io.github.mangi.eta.data.model.ReasoningEffort
 import io.github.mangi.eta.data.model.ScheduledTask
 import io.github.mangi.eta.data.model.ScheduledTaskCapabilities
+import io.github.mangi.eta.data.model.ScheduledTaskConditionNotify
 import io.github.mangi.eta.data.model.ScheduledTaskDeliveryMode
 import io.github.mangi.eta.data.model.ScheduledTaskMisfirePolicy
 import io.github.mangi.eta.data.model.ScheduledTaskPresets
@@ -106,6 +107,7 @@ internal fun ScheduledTaskEditorScreen(
     presetId: String? = null,
     copyFromTaskId: String? = null,
     debugDemoMultiTime: Boolean = false,
+    debugDemoCondition: Boolean = false,
     onSaved: (String) -> Unit,
     onBack: () -> Unit,
 ) {
@@ -121,21 +123,26 @@ internal fun ScheduledTaskEditorScreen(
     val primaryModelId by RuntimeConfigRepository.selectedModelIdFlow().collectAsStateWithLifecycle(initialValue = null)
 
     var loadedExisting by remember(taskId) { mutableStateOf<ScheduledTask?>(null) }
-    var initialized by remember(taskId, presetId, copyFromTaskId, debugDemoMultiTime) { mutableStateOf(false) }
+    var initialized by remember(taskId, presetId, copyFromTaskId, debugDemoMultiTime, debugDemoCondition) { mutableStateOf(false) }
 
-    val presetDefaultName = if (debugDemoMultiTime) {
-        stringResource(R.string.scheduled_demo_multi_time_name)
-    } else {
-        preset?.let { stringResource(it.defaultNameRes) }.orEmpty()
+    val presetDefaultName = when {
+        debugDemoCondition -> stringResource(R.string.scheduled_demo_condition_name)
+        debugDemoMultiTime -> stringResource(R.string.scheduled_demo_multi_time_name)
+        else -> preset?.let { stringResource(it.defaultNameRes) }.orEmpty()
     }
-    val presetPrompt = if (debugDemoMultiTime) {
-        stringResource(R.string.scheduled_demo_multi_time_prompt)
-    } else {
-        preset?.let { stringResource(it.promptRes) }.orEmpty()
+    val presetPrompt = when {
+        debugDemoCondition -> stringResource(R.string.scheduled_demo_condition_prompt)
+        debugDemoMultiTime -> stringResource(R.string.scheduled_demo_multi_time_prompt)
+        else -> preset?.let { stringResource(it.promptRes) }.orEmpty()
     }
-    val nameState = remember(taskId, presetId, copyFromTaskId, debugDemoMultiTime) { TextFieldState(presetDefaultName) }
-    val promptState = remember(taskId, presetId, copyFromTaskId, debugDemoMultiTime) { TextFieldState(presetPrompt) }
-    var triggerKind by remember { mutableStateOf(preset?.schedule?.kind ?: ScheduledTaskTriggerKind.DAILY) }
+    val nameState = remember(taskId, presetId, copyFromTaskId, debugDemoMultiTime, debugDemoCondition) { TextFieldState(presetDefaultName) }
+    val promptState = remember(taskId, presetId, copyFromTaskId, debugDemoMultiTime, debugDemoCondition) { TextFieldState(presetPrompt) }
+    var triggerKind by remember {
+        mutableStateOf(
+            if (debugDemoCondition) ScheduledTaskTriggerKind.CONDITION
+            else preset?.schedule?.kind ?: ScheduledTaskTriggerKind.DAILY,
+        )
+    }
     var hour by remember { mutableIntStateOf(preset?.schedule?.hour ?: 9) }
     var minute by remember { mutableIntStateOf(preset?.schedule?.minute ?: 0) }
     var dailyTimes by remember {
@@ -153,7 +160,27 @@ internal fun ScheduledTaskEditorScreen(
     }
     var enabledOnSave by remember { mutableStateOf(!isCopying) }
     var daysOfWeek by remember { mutableStateOf(preset?.schedule?.daysOfWeek ?: setOf(1, 2, 3, 4, 5)) }
-    var intervalMinutes by remember { mutableIntStateOf(preset?.schedule?.intervalMinutes ?: 120) }
+    var intervalMinutes by remember {
+        mutableIntStateOf(if (debugDemoCondition) 60 else preset?.schedule?.intervalMinutes ?: 120)
+    }
+    var smartConditionEnabled by remember {
+        mutableStateOf(debugDemoCondition || !(preset?.schedule?.conditionGoal.isNullOrBlank()))
+    }
+    val conditionGoalState = remember(taskId, presetId, copyFromTaskId, debugDemoCondition) {
+        TextFieldState(
+            if (debugDemoCondition) {
+                resources.getString(R.string.scheduled_demo_condition_goal)
+            } else {
+                preset?.schedule?.conditionGoal.orEmpty()
+            },
+        )
+    }
+    var conditionNotify by remember {
+        mutableStateOf(preset?.schedule?.conditionNotify ?: ScheduledTaskConditionNotify.BECOMES_MET)
+    }
+    var conditionCooldownMinutes by remember {
+        mutableIntStateOf(if (debugDemoCondition) 1440 else preset?.schedule?.conditionCooldownMinutes ?: 0)
+    }
     var onceDelayMinutes by remember { mutableIntStateOf(60) }
     var onceTriggerAtMs by remember { mutableLongStateOf(System.currentTimeMillis() + 60 * 60_000L) }
     val cronExpressionState = remember { TextFieldState("0 9 * * 1-5") }
@@ -209,6 +236,11 @@ internal fun ScheduledTaskEditorScreen(
                 intervalMinutes = effectiveSchedule.intervalMinutes
                 effectiveSchedule.triggerAtEpochMs?.let { onceTriggerAtMs = it }
                 cronExpressionState.setTextAndPlaceCursorAtEnd(effectiveSchedule.cronExpression.ifBlank { "0 9 * * 1-5" })
+                smartConditionEnabled = effectiveSchedule.kind == ScheduledTaskTriggerKind.CONDITION ||
+                    effectiveSchedule.conditionGoal.isNotBlank()
+                conditionGoalState.setTextAndPlaceCursorAtEnd(effectiveSchedule.conditionGoal)
+                conditionNotify = effectiveSchedule.conditionNotify
+                conditionCooldownMinutes = effectiveSchedule.conditionCooldownMinutes
                 deliveryMode = source.deliveryMode
                 showRunningNotification = source.showRunningNotification
                 sessionMode = source.sessionMode
@@ -223,8 +255,14 @@ internal fun ScheduledTaskEditorScreen(
         initialized = true
     }
 
+    val effectiveConditionGoal = if (triggerKind == ScheduledTaskTriggerKind.CONDITION || smartConditionEnabled) {
+        conditionGoalState.text.toString().trim()
+    } else {
+        ""
+    }
     val currentSchedule = remember(
-        triggerKind, hour, minute, dailyTimes, daysOfWeek, intervalMinutes, onceTriggerAtMs, cronExpressionState.text
+        triggerKind, hour, minute, dailyTimes, daysOfWeek, intervalMinutes, onceTriggerAtMs, cronExpressionState.text,
+        effectiveConditionGoal, conditionNotify, conditionCooldownMinutes,
     ) {
         val normalizedTimes = if (triggerKind in setOf(
                 ScheduledTaskTriggerKind.DAILY,
@@ -246,6 +284,9 @@ internal fun ScheduledTaskEditorScreen(
             daysOfWeek = daysOfWeek,
             intervalMinutes = intervalMinutes,
             cronExpression = cronExpressionState.text.toString().trim(),
+            conditionGoal = effectiveConditionGoal,
+            conditionNotify = conditionNotify,
+            conditionCooldownMinutes = conditionCooldownMinutes,
         )
     }
 
@@ -380,6 +421,7 @@ internal fun ScheduledTaskEditorScreen(
         ScheduledTaskTriggerKind.INTERVAL to stringResource(R.string.scheduled_trigger_interval),
         ScheduledTaskTriggerKind.ONCE to stringResource(R.string.scheduled_trigger_once),
         ScheduledTaskTriggerKind.CRON to stringResource(R.string.scheduled_trigger_cron),
+        ScheduledTaskTriggerKind.CONDITION to stringResource(R.string.scheduled_trigger_condition),
     )
     val deliveryOptions = listOf(
         ScheduledTaskDeliveryMode.ALWAYS to stringResource(R.string.scheduled_delivery_option_always),
@@ -696,6 +738,33 @@ internal fun ScheduledTaskEditorScreen(
                             )
                         }
                     }
+                    ScheduledTaskTriggerKind.CONDITION -> {
+                        QuickOptionPillsRow(
+                            title = stringResource(R.string.scheduled_editor_condition_interval_label),
+                            options = intervalChoices.map { it to ScheduledTaskScheduleCalculator.formatInterval(it) },
+                            selected = intervalMinutes,
+                            onSelect = { intervalMinutes = it },
+                        )
+                    }
+                }
+                if (triggerKind == ScheduledTaskTriggerKind.CONDITION || triggerKind != ScheduledTaskTriggerKind.ONCE) {
+                    if (triggerKind != ScheduledTaskTriggerKind.CONDITION) {
+                        SwitchPreference(
+                            title = stringResource(R.string.scheduled_editor_smart_condition_title),
+                            summary = stringResource(R.string.scheduled_editor_smart_condition_summary),
+                            checked = smartConditionEnabled,
+                            onCheckedChange = { smartConditionEnabled = it },
+                        )
+                    }
+                    if (triggerKind == ScheduledTaskTriggerKind.CONDITION || smartConditionEnabled) {
+                        ConditionRuleEditorSection(
+                            conditionGoalState = conditionGoalState,
+                            conditionNotify = conditionNotify,
+                            onConditionNotifyChange = { conditionNotify = it },
+                            cooldownMinutes = conditionCooldownMinutes,
+                            onCooldownMinutesChange = { conditionCooldownMinutes = it },
+                        )
+                    }
                 }
             }
         }
@@ -969,6 +1038,98 @@ private fun DailyTimeChipsRow(
                 fontWeight = FontWeight.Medium,
                 color = MiuixTheme.colorScheme.primary,
             )
+        }
+    }
+}
+
+@Composable
+private fun ConditionRuleEditorSection(
+    conditionGoalState: TextFieldState,
+    conditionNotify: ScheduledTaskConditionNotify,
+    onConditionNotifyChange: (ScheduledTaskConditionNotify) -> Unit,
+    cooldownMinutes: Int,
+    onCooldownMinutesChange: (Int) -> Unit,
+) {
+    val notifyOptions = listOf(
+        ScheduledTaskConditionNotify.BECOMES_MET to stringResource(R.string.scheduled_condition_notify_becomes_met),
+        ScheduledTaskConditionNotify.EACH_TIME_MET to stringResource(R.string.scheduled_condition_notify_each_time),
+    )
+    val cooldownOptions = listOf(
+        0 to stringResource(R.string.scheduled_condition_cooldown_none),
+        60 to stringResource(R.string.scheduled_condition_cooldown_1h),
+        360 to stringResource(R.string.scheduled_condition_cooldown_6h),
+        1440 to stringResource(R.string.scheduled_condition_cooldown_once_a_day),
+    )
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        TextField(
+            state = conditionGoalState,
+            lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 2, maxHeightInLines = 4),
+            label = stringResource(R.string.scheduled_editor_condition_goal_label),
+        )
+        Text(
+            text = stringResource(R.string.scheduled_condition_notify_title),
+            style = MiuixTheme.textStyles.footnote1,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            notifyOptions.forEach { (mode, label) ->
+                val active = conditionNotify == mode
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(
+                            if (active) MiuixTheme.colorScheme.primary.copy(alpha = 0.14f)
+                            else MiuixTheme.colorScheme.onSurface.copy(alpha = 0.06f),
+                        )
+                        .clickable(role = Role.Button) { onConditionNotifyChange(mode) }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                ) {
+                    Text(
+                        text = label,
+                        fontSize = 13.sp,
+                        fontWeight = if (active) FontWeight.Medium else FontWeight.Normal,
+                        color = if (active) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+        }
+        Text(
+            text = stringResource(R.string.scheduled_condition_cooldown_title),
+            style = MiuixTheme.textStyles.footnote1,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            cooldownOptions.forEach { (mins, label) ->
+                val active = cooldownMinutes == mins
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(
+                            if (active) MiuixTheme.colorScheme.primary.copy(alpha = 0.14f)
+                            else MiuixTheme.colorScheme.onSurface.copy(alpha = 0.06f),
+                        )
+                        .clickable(role = Role.Button) { onCooldownMinutesChange(mins) }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                ) {
+                    Text(
+                        text = label,
+                        fontSize = 13.sp,
+                        fontWeight = if (active) FontWeight.Medium else FontWeight.Normal,
+                        color = if (active) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
+                    )
+                }
+            }
         }
     }
 }

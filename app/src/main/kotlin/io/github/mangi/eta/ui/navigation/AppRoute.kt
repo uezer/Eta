@@ -42,6 +42,7 @@ sealed interface AppRoute : NavKey {
         val presetId: String? = null,
         val copyFromTaskId: String? = null,
         val debugDemoMultiTime: Boolean = false,
+        val debugDemoCondition: Boolean = false,
     ) : AppRoute
 
     @Serializable

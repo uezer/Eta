@@ -120,7 +120,15 @@ internal object ScheduledTaskRepository {
                 ScheduledTask.MAX_TIMEOUT_SECONDS,
             ),
             misfireWindowMinutes = task.misfireWindowMinutes.coerceIn(5, 24 * 60),
-            memo = task.memo.take(ScheduledTask.MAX_MEMO_CHARS),
+            memo = (if (existing != null) {
+                io.github.mangi.eta.agent.scheduler.ScheduledTaskConditionChecker.clearHistoryIfRuleChanged(
+                    previousSchedule = existing.schedule,
+                    nextSchedule = task.schedule,
+                    rawMemo = task.memo,
+                )
+            } else {
+                task.memo
+            }).take(ScheduledTask.MAX_MEMO_CHARS),
             nextRunAt = if (effectiveEnabled) nextRunAt else null,
             consecutiveFailures = if (effectiveEnabled) 0 else task.consecutiveFailures,
             autoDisabledReason = if (effectiveEnabled) null else task.autoDisabledReason,

@@ -29,6 +29,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.mangi.eta.R
+import io.github.mangi.eta.agent.scheduler.ScheduledTaskConditionChecker
 import io.github.mangi.eta.agent.scheduler.ScheduledTaskRunner
 import io.github.mangi.eta.agent.scheduler.ScheduledTaskScheduleCalculator
 import io.github.mangi.eta.data.model.ScheduledTask
@@ -218,6 +219,22 @@ internal fun ScheduledTaskDetailScreen(
                             .padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
+                        if (currentTask.schedule.conditionGoal.isNotBlank()) {
+                            val condSnapshot = ScheduledTaskConditionChecker.parseMemo(currentTask.memo)
+                            val condSummary = buildString {
+                                append(stringResource(R.string.scheduled_detail_condition_prefix, currentTask.schedule.conditionGoal))
+                                condSnapshot.lastValue?.let {
+                                    append(" · ")
+                                    append(stringResource(R.string.scheduled_detail_condition_last_value, it))
+                                }
+                            }
+                            Text(
+                                text = condSummary,
+                                fontSize = 13.sp,
+                                lineHeight = 18.sp,
+                                color = MiuixTheme.colorScheme.primary,
+                            )
+                        }
                         Text(
                             text = currentTask.prompt,
                             fontSize = 14.sp,

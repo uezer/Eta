@@ -352,6 +352,156 @@ internal object ScheduledTaskRunner {
             context = context,
         )
 
+        val conditionGoal = task.schedule.conditionGoal.trim()
+        var effectivePrompt = task.prompt
+        var conditionMemoForAction = task.memo
+        if (conditionGoal.isNotEmpty()) {
+            val snapshot = ScheduledTaskConditionChecker.parseMemo(task.memo)
+            val checkRunId = "cond-$runId"
+            val checkPrompt = ScheduledTaskConditionChecker.buildConditionCheckPrompt(conditionGoal, snapshot)
+            val checkContext = ScheduledTaskRunContext(
+                taskId = task.id,
+                taskName = task.name,
+                runId = checkRunId,
+                triggerSource = triggerSource,
+                deliveryMode = ScheduledTaskDeliveryMode.SILENT,
+                showRunningNotification = false,
+                sessionMode = ScheduledTaskSessionMode.ISOLATED,
+                capabilities = task.capabilities.copy(
+                    deviceActionTools = false,
+                    guiTools = false,
+                ),
+                memo = snapshot.userMemo,
+                scheduledForAt = scheduledForAt,
+                startedAt = startedAt,
+            )
+            val checkArchivePayload = AgentExternalArchivePayload(
+                userText = checkPrompt,
+                conversationKey = checkRunId,
+                title = "${task.name.ifBlank { context.getString(R.string.route_scheduled_tasks) }} · 条件检查",
+                thinkingEnabled = false,
+                reasoningEffort = null,
+                adapterPayload = checkContext.toAdapterPayload(),
+            )
+            val checkRequest = AgentRuntimeWire.RunRequest(
+                runId = checkRunId,
+                prompt = checkPrompt,
+                images = emptyList(),
+                config = baseModelConfig,
+                handoff = AgentRuntimeWire.EntryHandoff(
+                    id = checkRunId,
+                    source = AgentRuntimeWire.SCHEDULED_TASK_HANDOFF_SOURCE,
+                    payload = checkArchivePayload.toJson(),
+                    dismissEntrySurfaceOnForegroundOperation = false,
+                ),
+                modelSessionId = checkRunId,
+            )
+            val checkResult = AgentRuntimeClient(context, AndroidAgentLogger).run(checkRequest) { _ -> }
+            val checkNowMs = System.currentTimeMillis()
+            if (!checkResult.ok) {
+                val errSummary = checkResult.error?.takeIf { it.isNotBlank() }
+                    ?: context.getString(R.string.scheduled_condition_check_failed)
+                val failedRun = ScheduledTaskRun(
+                    id = runId,
+                    taskId = task.id,
+                    triggerSource = triggerSource,
+                    scheduledForAt = scheduledForAt,
+                    startedAt = startedAt,
+                    finishedAt = checkNowMs,
+                    status = ScheduledTaskRunStatus.FAILED,
+                    summary = errSummary.take(300),
+                    notified = false,
+                    archiveConversationKey = checkRunId,
+                    modelLabel = modelLabel,
+                )
+                val commit = ScheduledTaskRepository.recordRunFinished(
+                    run = failedRun,
+                    advanceSchedule = advanceSchedule,
+                    nowMs = checkNowMs,
+                    context = context,
+                )
+                if (commit != null) {
+                    ScheduledTaskNotificationManager.notifyFailureOrAutoDisabled(
+                        context = context,
+                        task = commit.task,
+                        reason = commit.task.autoDisabledReason ?: errSummary,
+                        autoDisabled = commit.autoDisabledNow,
+                    )
+                }
+                return
+            }
+            when (val outcome = ScheduledTaskConditionChecker.ConditionOutcome.parse(checkResult.content)) {
+                is ScheduledTaskConditionChecker.ConditionOutcome.Error -> {
+                    val failedRun = ScheduledTaskRun(
+                        id = runId,
+                        taskId = task.id,
+                        triggerSource = triggerSource,
+                        scheduledForAt = scheduledForAt,
+                        startedAt = startedAt,
+                        finishedAt = checkNowMs,
+                        status = ScheduledTaskRunStatus.FAILED,
+                        summary = outcome.reason.take(300),
+                        notified = false,
+                        archiveConversationKey = checkRunId,
+                        modelLabel = modelLabel,
+                    )
+                    ScheduledTaskRepository.recordRunFinished(
+                        run = failedRun,
+                        advanceSchedule = advanceSchedule,
+                        nowMs = checkNowMs,
+                        context = context,
+                    )
+                    return
+                }
+                is ScheduledTaskConditionChecker.ConditionOutcome.Checked -> {
+                    val decision = ScheduledTaskConditionChecker.afterCheck(
+                        schedule = task.schedule,
+                        snapshot = snapshot,
+                        outcome = outcome,
+                        nowMs = checkNowMs,
+                        slotMs = scheduledForAt ?: startedAt,
+                    )
+                    val encodedMemo = ScheduledTaskConditionChecker.encodeMemo(decision.nextSnapshot)
+                    ScheduledTaskRepository.updateMemo(task.id, encodedMemo, checkNowMs, context)
+                    conditionMemoForAction = encodedMemo
+                    if (!decision.fire) {
+                        val skipSummary = when (decision.reason) {
+                            ScheduledTaskConditionChecker.REASON_UNCHANGED ->
+                                context.getString(R.string.scheduled_condition_skip_unchanged, outcome.value ?: "-")
+                            ScheduledTaskConditionChecker.REASON_COOLDOWN ->
+                                context.getString(R.string.scheduled_condition_skip_cooldown)
+                            else ->
+                                context.getString(R.string.scheduled_condition_skip_not_met, outcome.evidence ?: "-")
+                        }
+                        val noChangeRun = ScheduledTaskRun(
+                            id = runId,
+                            taskId = task.id,
+                            triggerSource = triggerSource,
+                            scheduledForAt = scheduledForAt,
+                            startedAt = startedAt,
+                            finishedAt = checkNowMs,
+                            status = ScheduledTaskRunStatus.NO_CHANGE,
+                            summary = skipSummary.take(300),
+                            notified = false,
+                            archiveConversationKey = checkRunId,
+                            modelLabel = modelLabel,
+                        )
+                        ScheduledTaskRepository.recordRunFinished(
+                            run = noChangeRun,
+                            advanceSchedule = advanceSchedule,
+                            nowMs = checkNowMs,
+                            context = context,
+                        )
+                        return
+                    }
+                    val evidenceNote = outcome.evidence?.takeIf { it.isNotBlank() }
+                    if (evidenceNote != null) {
+                        effectivePrompt = "${task.prompt}\n\n[触发条件已满足] $evidenceNote"
+                    }
+                }
+            }
+        }
+
         val runContext = ScheduledTaskRunContext(
             taskId = task.id,
             taskName = task.name,
@@ -361,12 +511,12 @@ internal object ScheduledTaskRunner {
             showRunningNotification = task.showRunningNotification,
             sessionMode = task.sessionMode,
             capabilities = task.capabilities,
-            memo = task.memo,
+            memo = conditionMemoForAction,
             scheduledForAt = scheduledForAt,
             startedAt = startedAt,
         )
         val archivePayload = AgentExternalArchivePayload(
-            userText = task.prompt,
+            userText = effectivePrompt,
             conversationKey = archiveKey,
             title = task.name.ifBlank { context.getString(R.string.route_scheduled_tasks) },
             thinkingEnabled = baseModelConfig.thinkingEnabled,
@@ -375,7 +525,7 @@ internal object ScheduledTaskRunner {
         )
         val request = AgentRuntimeWire.RunRequest(
             runId = runId,
-            prompt = task.prompt,
+            prompt = effectivePrompt,
             images = emptyList(),
             config = baseModelConfig,
             handoff = AgentRuntimeWire.EntryHandoff(

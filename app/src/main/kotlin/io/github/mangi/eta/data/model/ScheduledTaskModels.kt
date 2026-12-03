@@ -16,7 +16,8 @@ enum class ScheduledTaskTriggerKind(val wireValue: String) {
     WEEKDAYS("weekdays"),
     WEEKLY("weekly"),
     INTERVAL("interval"),
-    CRON("cron");
+    CRON("cron"),
+    CONDITION("condition");
 
     companion object {
         fun fromWireValue(raw: String?): ScheduledTaskTriggerKind =
@@ -68,6 +69,20 @@ enum class ScheduledTaskMisfirePolicy(val wireValue: String) {
     }
 }
 
+/** 条件满足时的触发时机（对齐 Mika ConditionNotify）。 */
+@Serializable
+enum class ScheduledTaskConditionNotify(val wireValue: String) {
+    /** 仅当条件从不满足变为满足时执行。 */
+    BECOMES_MET("becomes_met"),
+    /** 每次检查满足都执行（仍受冷却时间约束）。 */
+    EACH_TIME_MET("each_time_met");
+
+    companion object {
+        fun fromWireValue(raw: String?): ScheduledTaskConditionNotify =
+            entries.firstOrNull { it.wireValue == raw } ?: BECOMES_MET
+    }
+}
+
 /** 任务触发排期参数。 */
 @Serializable
 data class ScheduledTaskSchedule(
@@ -91,6 +106,12 @@ data class ScheduledTaskSchedule(
     val cronExpression: String = "",
     /** IANA 时区 ID；空字符串表示跟随设备当前本地时区。 */
     val timezoneId: String = "",
+    /** 条件触发：检查条件描述（非空时先执行只读条件检查，满足才执行正式动作）。 */
+    val conditionGoal: String = "",
+    /** 条件满足时的触发时机。 */
+    val conditionNotify: ScheduledTaskConditionNotify = ScheduledTaskConditionNotify.BECOMES_MET,
+    /** 条件两次正式触发之间的最小冷却分钟数（0 表示不限，1440 表示最多一次/天）。 */
+    val conditionCooldownMinutes: Int = 0,
 )
 
 /** 可选的安静免打扰时段；处于该窗口内的周期触发将被跳过。 */

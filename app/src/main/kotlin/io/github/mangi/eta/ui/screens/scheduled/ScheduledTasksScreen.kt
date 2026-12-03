@@ -190,6 +190,11 @@ internal fun ScheduledTasksScreen(
                         summary = stringResource(R.string.scheduled_debug_preview_multi_time_summary),
                         onClick = { onNavigate(AppRoute.ScheduledTaskEditor(debugDemoMultiTime = true)) },
                     )
+                    ArrowPreference(
+                        title = stringResource(R.string.scheduled_debug_preview_condition),
+                        summary = stringResource(R.string.scheduled_debug_preview_condition_summary),
+                        onClick = { onNavigate(AppRoute.ScheduledTaskEditor(debugDemoCondition = true)) },
+                    )
                     val firstTask = tasks.firstOrNull()
                     if (firstTask != null) {
                         ArrowPreference(

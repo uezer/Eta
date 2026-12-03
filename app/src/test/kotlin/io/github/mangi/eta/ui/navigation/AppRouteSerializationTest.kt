@@ -35,6 +35,7 @@ class AppRouteSerializationTest {
             AppRoute.ScheduledTaskEditor(presetId = "evening_briefing"),
             AppRoute.ScheduledTaskEditor(copyFromTaskId = "task-1"),
             AppRoute.ScheduledTaskEditor(debugDemoMultiTime = true),
+            AppRoute.ScheduledTaskEditor(debugDemoCondition = true),
             AppRoute.Subagents,
             AppRoute.ConversationTitleSettings,
             AppRoute.AssistantOverlaySettings,

@@ -93,7 +93,8 @@ internal object ScheduledTaskScheduleCalculator {
                 val days = schedule.daysOfWeek.filter { it in 1..7 }.toSet().ifEmpty { setOf(1) }
                 findNextMultiSlotOccurrence(afterMs, zone, slots, days, quietHours)
             }
-            ScheduledTaskTriggerKind.INTERVAL -> {
+            ScheduledTaskTriggerKind.INTERVAL,
+            ScheduledTaskTriggerKind.CONDITION -> {
                 val intervalMinutes = schedule.intervalMinutes.coerceIn(MIN_INTERVAL_MINUTES, MAX_INTERVAL_MINUTES)
                 val stepMs = intervalMinutes * 60_000L
                 var candidate = afterMs + stepMs
@@ -172,6 +173,24 @@ internal object ScheduledTaskScheduleCalculator {
                         MIN_INTERVAL_MINUTES,
                     )
                 } else null
+            }
+            ScheduledTaskTriggerKind.CONDITION -> {
+                when {
+                    schedule.conditionGoal.isBlank() -> AppStrings.get(
+                        R.string.scheduled_error_condition_required,
+                        "请填写条件触发的判断条件",
+                    )
+                    schedule.intervalMinutes !in MIN_INTERVAL_MINUTES..MAX_INTERVAL_MINUTES -> AppStrings.get(
+                        R.string.scheduled_error_interval_out_of_range,
+                        "固定间隔需在 %1\$d 分钟到 7 天之间",
+                        MIN_INTERVAL_MINUTES,
+                    )
+                    schedule.conditionCooldownMinutes < 0 -> AppStrings.get(
+                        R.string.scheduled_error_condition_cooldown_invalid,
+                        "冷却时间不能为负数",
+                    )
+                    else -> null
+                }
             }
             ScheduledTaskTriggerKind.CRON -> {
                 val parsed = parseCron(schedule.cronExpression)
@@ -307,6 +326,11 @@ internal object ScheduledTaskScheduleCalculator {
                 }
             }
             ScheduledTaskTriggerKind.INTERVAL -> formatInterval(schedule.intervalMinutes)
+            ScheduledTaskTriggerKind.CONDITION -> AppStrings.get(
+                R.string.scheduled_schedule_condition,
+                "条件检查 · %1\$s",
+                formatInterval(schedule.intervalMinutes),
+            )
             ScheduledTaskTriggerKind.CRON -> {
                 val expr = schedule.cronExpression.trim().ifBlank {
                     AppStrings.get(R.string.scheduled_cron_unset, "未配置")
