@@ -1814,6 +1814,10 @@
     <string name="workflows_templates_section">Workflow Templates (%1$d)</string>
     <string name="route_run_timeline">Run Timeline &amp; Replay</string>
     <string name="run_timeline_settings_summary">Structured step timeline, frame playback, sources &amp; report export</string>
+    <string name="route_proactive">主动感知</string>
+    <string name="route_mini_apps">小应用</string>
+    <string name="route_remote_access">电脑端接入</string>
+    <string name="route_ai_calls">AI 电话</string>
     <string name="route_voice_call">实时语音通话</string>
     <string name="route_voice_packs">离线语音包</string>
     <string name="route_personal_agent">个人助手</string>

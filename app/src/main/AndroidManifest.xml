@@ -236,6 +236,17 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/eta_file_paths" />
         </provider>
+        <service
+            android:name=".calls.EtaInCallService"
+            android:exported="true"
+            android:permission="android.permission.BIND_INCALL_SERVICE">
+            <meta-data
+                android:name="android.telecom.IN_CALL_SERVICE_UI"
+                android:value="false" />
+            <intent-filter>
+                <action android:name="android.telecom.InCallService" />
+            </intent-filter>
+        </service>
     </application>
 
 </manifest>

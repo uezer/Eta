@@ -86,6 +86,8 @@ fun ConversationSidePaneScaffold(
     onOpenSkills: () -> Unit,
     onOpenScheduledTasks: () -> Unit = {},
     onOpenPersonalAgent: () -> Unit = {},
+    onOpenAiCalls: () -> Unit = {},
+    onOpenMiniApps: () -> Unit = {},
     onOpenCharacters: () -> Unit,
     onOpenPermissions: () -> Unit,
     modifier: Modifier = Modifier,
@@ -242,6 +244,8 @@ fun ConversationSidePaneScaffold(
                         onOpenSkills = onOpenSkills,
                         onOpenScheduledTasks = onOpenScheduledTasks,
                         onOpenPersonalAgent = onOpenPersonalAgent,
+                        onOpenAiCalls = onOpenAiCalls,
+                        onOpenMiniApps = onOpenMiniApps,
                         onOpenCharacters = onOpenCharacters,
                         onOpenPermissions = onOpenPermissions,
                         modifier = Modifier

@@ -129,6 +129,8 @@ internal fun ConversationPanePanel(
     onOpenSkills: () -> Unit,
     onOpenScheduledTasks: () -> Unit = {},
     onOpenPersonalAgent: () -> Unit = {},
+    onOpenAiCalls: () -> Unit = {},
+    onOpenMiniApps: () -> Unit = {},
     onOpenCharacters: () -> Unit,
     onOpenPermissions: () -> Unit,
     modifier: Modifier = Modifier,
@@ -199,6 +201,8 @@ internal fun ConversationPanePanel(
                                         onOpenSkills = onOpenSkills,
                                         onOpenScheduledTasks = onOpenScheduledTasks,
                                         onOpenPersonalAgent = onOpenPersonalAgent,
+                                        onOpenAiCalls = onOpenAiCalls,
+                                        onOpenMiniApps = onOpenMiniApps,
                                     )
                                 }
                             }
@@ -295,6 +299,8 @@ private fun PaneWorkbenchSection(
     onOpenSkills: () -> Unit,
     onOpenScheduledTasks: () -> Unit = {},
     onOpenPersonalAgent: () -> Unit = {},
+    onOpenAiCalls: () -> Unit = {},
+    onOpenMiniApps: () -> Unit = {},
 ) {
     val modelSummary = activeModelLabel?.takeIf { it.isNotBlank() }
         ?: stringResource(R.string.conversation_model_unconfigured)
@@ -303,6 +309,16 @@ private fun PaneWorkbenchSection(
             icon = MiuixIcons.Glass.Contacts,
             title = stringResource(R.string.route_personal_agent),
             onClick = onOpenPersonalAgent,
+        ),
+        WorkbenchEntry(
+            icon = MiuixIcons.Glass.ClockOutline,
+            title = stringResource(R.string.route_ai_calls),
+            onClick = onOpenAiCalls,
+        ),
+        WorkbenchEntry(
+            icon = MiuixIcons.Glass.GridView,
+            title = stringResource(R.string.route_mini_apps),
+            onClick = onOpenMiniApps,
         ),
         WorkbenchEntry(
             icon = MiuixIcons.Glass.Processor,

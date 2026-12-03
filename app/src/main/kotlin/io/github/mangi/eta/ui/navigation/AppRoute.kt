@@ -130,6 +130,15 @@ sealed interface AppRoute : NavKey {
     data object VoiceCall : AppRoute
 
     @Serializable
+    data object AiCalls : AppRoute
+
+    @Serializable
+    data object MiniApps : AppRoute
+
+    @Serializable
+    data object Proactive : AppRoute
+
+    @Serializable
     data object DataBackup : AppRoute
 
     @Serializable
@@ -158,6 +167,9 @@ sealed interface AppRoute : NavKey {
 
     @Serializable
     data object McpServers : AppRoute
+
+    @Serializable
+    data object RemoteAccess : AppRoute
 
     @Serializable
     data class McpServerDetail(val serverId: String) : AppRoute
