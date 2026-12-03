@@ -1585,4 +1585,9 @@
   <string name="usage_debug_title">除錯預覽</string>
   <string name="usage_debug_seed">注入示範資料</string>
   <string name="usage_debug_clear">清空帳本</string>
+  <string name="steer_state_pending">待助手讀取</string>
+  <string name="steer_state_withdrawn">已撤回</string>
+  <string name="steer_action_withdraw">撤回</string>
+  <string name="steer_withdraw_failed_consumed">助手已讀取該插話，無法撤回</string>
+  <string name="steer_edit_clear_input_first">請先清空輸入框再編輯插話</string>
 </resources>

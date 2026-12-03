@@ -110,6 +110,8 @@ internal object AgentRuntimeWire {
 
     /** client -> service：恢复已暂停的手机 GUI 操作。 */
     const val MSG_RESUME = 21
+    const val MSG_WITHDRAW_STEER = 22
+    const val MSG_WITHDRAW_STEER_RESPONSE = 23
 
     private const val MODULE_PACKAGE = "io.github.mangi.eta"
     private const val SERVICE_CLASS = "io.github.mangi.eta.agent.runtime.AgentRuntimeService"
@@ -740,6 +742,16 @@ internal object AgentRuntimeWire {
 
     fun steerSupplementIndexFromBundle(bundle: Bundle): Int = bundle.getInt(KEY_SUPPLEMENT_INDEX)
 
+    fun withdrawSteerBundle(runId: String, supplementIndex: Int): Bundle = Bundle().apply {
+        putString(KEY_RUN_ID, runId)
+        putInt(KEY_SUPPLEMENT_INDEX, supplementIndex)
+    }
+
+    fun withdrawSteerResponseBundle(runId: String, withdrawn: Boolean): Bundle = Bundle().apply {
+        putString(KEY_RUN_ID, runId)
+        putBoolean(KEY_OK, withdrawn)
+    }
+
     fun runIdFromBundle(bundle: Bundle): String =
         bundle.getString(KEY_RUN_ID).orEmpty()
 
@@ -863,6 +875,16 @@ internal object AgentRuntimeWire {
                 putString(KEY_TYPE, "user_supplement_received")
                 putInt("index", event.index)
                 putString("text", event.text)
+            }
+
+            is AgentEvent.UserSupplementConsumed -> {
+                putString(KEY_TYPE, "user_supplement_consumed")
+                putInt("index", event.index)
+            }
+
+            is AgentEvent.UserSupplementWithdrawn -> {
+                putString(KEY_TYPE, "user_supplement_withdrawn")
+                putInt("index", event.index)
             }
 
             is AgentEvent.ToolStarted -> {
@@ -1042,6 +1064,14 @@ internal object AgentRuntimeWire {
         "user_supplement_received" -> AgentEvent.UserSupplementReceived(
             index = bundle.getInt("index"),
             text = bundle.getString("text").orEmpty(),
+        )
+
+        "user_supplement_consumed" -> AgentEvent.UserSupplementConsumed(
+            index = bundle.getInt("index"),
+        )
+
+        "user_supplement_withdrawn" -> AgentEvent.UserSupplementWithdrawn(
+            index = bundle.getInt("index"),
         )
 
         "tool_started" -> AgentEvent.ToolStarted(

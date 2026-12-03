@@ -175,6 +175,20 @@ internal sealed interface AgentEvent {
             "user_supplement_received index=$index, chars=${text.length}"
     }
 
+    data class UserSupplementConsumed(
+        val index: Int,
+    ) : AgentEvent {
+        override fun toLogLine(): String =
+            "user_supplement_consumed index=$index"
+    }
+
+    data class UserSupplementWithdrawn(
+        val index: Int,
+    ) : AgentEvent {
+        override fun toLogLine(): String =
+            "user_supplement_withdrawn index=$index"
+    }
+
     data class ToolStarted(
         val round: Int,
         val toolCallId: String,

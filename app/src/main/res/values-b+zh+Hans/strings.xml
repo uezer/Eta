@@ -1688,4 +1688,9 @@
   <string name="usage_debug_title">调试预览</string>
   <string name="usage_debug_seed">注入演示数据</string>
   <string name="usage_debug_clear">清空账本</string>
+  <string name="steer_state_pending">待助手读取</string>
+  <string name="steer_state_withdrawn">已撤回</string>
+  <string name="steer_action_withdraw">撤回</string>
+  <string name="steer_withdraw_failed_consumed">助手已读取该插话，无法撤回</string>
+  <string name="steer_edit_clear_input_first">请先清空输入框再编辑插话</string>
 </resources>

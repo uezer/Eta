@@ -111,6 +111,32 @@ internal class AgentRuntimeSession(
             }
         }
 
+    fun <T : AgentEvent> steerWithId(
+        id: Int,
+        text: String,
+        eventFactory: () -> T,
+    ): T? =
+        lock.withLock {
+            if (state != State.RUNNING || operation != AgentRuntimeWire.OP_CHAT || !controller.steer(id, text)) return null
+            eventFactory().also { event ->
+                recordForReplay(event)
+                subscribers.forEach { it.eventSink(event) }
+            }
+        }
+
+    fun <T : AgentEvent> withdrawSteer(
+        id: Int,
+        eventFactory: () -> T,
+    ): T? =
+        lock.withLock {
+            if (state != State.RUNNING || operation != AgentRuntimeWire.OP_CHAT) return null
+            if (controller.withdrawSteer(id) == null) return null
+            eventFactory().also { event ->
+                recordForReplay(event)
+                subscribers.forEach { it.eventSink(event) }
+            }
+        }
+
     private fun recordForReplay(event: AgentEvent) {
         val projected = event.replayProjection() ?: return
         if (projected is AgentEvent.SubagentProgress) {

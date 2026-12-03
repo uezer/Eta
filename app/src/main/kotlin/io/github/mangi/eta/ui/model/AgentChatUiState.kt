@@ -53,11 +53,19 @@ sealed interface AgentChatMessageUi {
 }
 
 @Immutable
+enum class SteerDeliveryState {
+    Pending,
+    Consumed,
+    Withdrawn,
+}
+
+@Immutable
 data class UserMessageUi(
     override val id: String,
     val content: String,
     val images: List<String> = emptyList(),
     val isEdited: Boolean = false,
+    val steerState: SteerDeliveryState? = null,
 ) : AgentChatMessageUi
 
 @Immutable

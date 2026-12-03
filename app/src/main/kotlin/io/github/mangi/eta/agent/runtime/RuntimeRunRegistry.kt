@@ -89,17 +89,28 @@ internal class RuntimeRunRegistry(private val capacity: Int = MAX_ACTIVE_RUNS) {
             onRequestIngested()
         }
 
-        fun supplement(text: String): AgentEvent.UserSupplementReceived? = session.steer(text) {
-            synchronized(supplementsLock) {
-                val supplement = AgentUiHandoffPayload.Supplement(
-                    index = nextSupplementIndex++,
-                    text = text,
-                    createdAt = System.currentTimeMillis(),
-                )
-                supplements += supplement
-                AgentEvent.UserSupplementReceived(supplement.index, supplement.text)
+        fun supplement(text: String): AgentEvent.UserSupplementReceived? {
+            val allocatedIndex = synchronized(supplementsLock) { nextSupplementIndex++ }
+            return session.steerWithId(allocatedIndex, text) {
+                synchronized(supplementsLock) {
+                    val supplement = AgentUiHandoffPayload.Supplement(
+                        index = allocatedIndex,
+                        text = text,
+                        createdAt = System.currentTimeMillis(),
+                    )
+                    supplements += supplement
+                    AgentEvent.UserSupplementReceived(supplement.index, supplement.text)
+                }
             }
         }
+
+        fun withdrawSupplement(index: Int): AgentEvent.UserSupplementWithdrawn? =
+            session.withdrawSteer(index) {
+                synchronized(supplementsLock) {
+                    supplements.removeAll { it.index == index }
+                }
+                AgentEvent.UserSupplementWithdrawn(index)
+            }
 
         fun snapshotRequest(request: AgentRuntimeWire.RunRequest = this.request): AgentRuntimeWire.RunRequest {
             val handoff = request.handoff ?: return request

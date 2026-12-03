@@ -440,8 +440,11 @@ internal class AgentLoop(
     }
 
     private fun appendPendingSteeringMessage(): Boolean {
-        val supplement = runController.pollSteeringMessage() ?: return false
-        appendMessageBeforePendingObservation(steeringMessage(supplement))
+        val entry = runController.pollSteeringEntry() ?: return false
+        val idx = entry.id.takeIf { it > 0 } ?: ++supplementIndex
+        if (idx > supplementIndex) supplementIndex = idx
+        appendMessageBeforePendingObservation(steeringMessage(entry.text, idx))
+        onEvent(AgentEvent.UserSupplementConsumed(idx))
         context.userAppended()
         turnMetrics.reset()
         fetchedWebSources.clear()
@@ -450,8 +453,11 @@ internal class AgentLoop(
     }
 
     private fun appendPendingSteeringOrSeal(): Boolean {
-        val supplement = runController.pollSteeringOrSeal() ?: return false
-        appendMessageBeforePendingObservation(steeringMessage(supplement))
+        val entry = runController.pollSteeringEntryOrSeal() ?: return false
+        val idx = entry.id.takeIf { it > 0 } ?: ++supplementIndex
+        if (idx > supplementIndex) supplementIndex = idx
+        appendMessageBeforePendingObservation(steeringMessage(entry.text, idx))
+        onEvent(AgentEvent.UserSupplementConsumed(idx))
         context.userAppended()
         turnMetrics.reset()
         fetchedWebSources.clear()
@@ -482,9 +488,9 @@ internal class AgentLoop(
     private fun steeringPrompt(supplement: String): String =
         "用户补充指令：$supplement\n\n请基于当前任务上下文继续执行，不要从头重复已经完成或已经验证过的操作。"
 
-    private fun steeringMessage(supplement: String): JSONObject =
+    private fun steeringMessage(supplement: String, index: Int): JSONObject =
         AgentConversationCodec.userTextMessage(steeringPrompt(supplement))
-            .put("_eta_message_id", "user-$operationId-supplement-${++supplementIndex}")
+            .put("_eta_message_id", "user-$operationId-supplement-$index")
             .put("_eta_steering", true)
 
     private fun executeToolBatch(

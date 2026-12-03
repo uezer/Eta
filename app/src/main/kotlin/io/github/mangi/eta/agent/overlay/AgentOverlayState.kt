@@ -110,6 +110,9 @@ private fun AgentOverlayState.projectEvent(event: AgentEvent): AgentOverlayState
     }
     is AgentEvent.HostedToolFinished -> running(AgentOverlayStatus.Reasoning, event.round).copy(thought = "")
 
+    is AgentEvent.UserSupplementConsumed,
+    is AgentEvent.UserSupplementWithdrawn -> this
+
     is AgentEvent.UserSupplementReceived -> copy(
         phase = AgentOverlayPhase.RUNNING,
         status = AgentOverlayStatus.SupplementReceived,

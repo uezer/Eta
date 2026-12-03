@@ -226,6 +226,40 @@ internal class AgentRuntimeClient(
         }
     }
 
+    fun withdrawSteer(runId: String, supplementIndex: Int): Boolean {
+        if (runId.isBlank() || supplementIndex <= 0) return false
+        val responseLatch = CountDownLatch(1)
+        val withdrawnRef = AtomicReference(false)
+        val clientMessenger = Messenger(
+            Handler(Looper.getMainLooper()) { msg ->
+                if (msg.what == AgentRuntimeWire.MSG_WITHDRAW_STEER_RESPONSE) {
+                    withdrawnRef.set(AgentRuntimeWire.steerAcceptedFromBundle(msg.data))
+                    responseLatch.countDown()
+                }
+                true
+            }
+        )
+        val lease = AgentRuntimeConnection.acquire(context, logger) ?: return false
+        val deathRecipient = IBinder.DeathRecipient { responseLatch.countDown() }
+        return try {
+            lease.binder.linkToDeath(deathRecipient, 0)
+            val msg = Message.obtain(null, AgentRuntimeWire.MSG_WITHDRAW_STEER)
+            msg.replyTo = clientMessenger
+            msg.data = AgentRuntimeWire.withdrawSteerBundle(runId, supplementIndex)
+            lease.messenger.send(msg)
+            responseLatch.await(RESPONSE_TIMEOUT_SECONDS, TimeUnit.SECONDS) && withdrawnRef.get()
+        } catch (interrupted: InterruptedException) {
+            Thread.currentThread().interrupt()
+            false
+        } catch (throwable: Throwable) {
+            logger.warn("Agent runtime withdrawSteer failed: type=${throwable.safeLogType()}")
+            false
+        } finally {
+            runCatching { lease.binder.unlinkToDeath(deathRecipient, 0) }
+            lease.close()
+        }
+    }
+
     fun ackResult(runId: String): Boolean {
         if (runId.isBlank()) return false
         return withRuntimeMessenger(false) { serviceMessenger ->

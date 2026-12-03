@@ -259,6 +259,10 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
                     steerRun(msg.data, msg.replyTo)
                 }
 
+                AgentRuntimeWire.MSG_WITHDRAW_STEER -> {
+                    withdrawSteerRun(msg.data, msg.replyTo)
+                }
+
                 AgentRuntimeWire.MSG_ACK_RESULT -> {
                     val runId = AgentRuntimeWire.runIdFromBundle(msg.data ?: return)
                     dispatchResultIo { AgentRuntimeResultStore.remove(this@AgentRuntimeService, runId) }
@@ -948,6 +952,18 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
             AndroidAgentLogger.warnThrottled("runtime_steer_response_delivery_failed") {
                 "Agent runtime steer response failed: type=${throwable.safeLogType()}"
             }
+        }
+    }
+
+    private fun withdrawSteerRun(data: Bundle?, replyTo: Messenger?) {
+        val runId = data?.let(AgentRuntimeWire::runIdFromBundle).orEmpty()
+        val supplementIndex = data?.let(AgentRuntimeWire::steerSupplementIndexFromBundle) ?: 0
+        val run = runId.takeIf(String::isNotBlank)?.let(runs::get)
+        val withdrawn = run != null && supplementIndex > 0 && run.withdrawSupplement(supplementIndex) != null
+        runCatching {
+            val msg = Message.obtain(null, AgentRuntimeWire.MSG_WITHDRAW_STEER_RESPONSE)
+            msg.data = AgentRuntimeWire.withdrawSteerResponseBundle(runId, withdrawn)
+            replyTo?.send(msg)
         }
     }
 

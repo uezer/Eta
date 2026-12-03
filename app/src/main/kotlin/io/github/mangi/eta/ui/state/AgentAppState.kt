@@ -61,6 +61,7 @@ import io.github.mangi.eta.ui.model.MessageEditUiState
 import io.github.mangi.eta.ui.model.PendingFileReferenceUi
 import io.github.mangi.eta.ui.model.PendingImageUi
 import io.github.mangi.eta.ui.model.QueuedMessageUi
+import io.github.mangi.eta.ui.model.SteerDeliveryState
 import io.github.mangi.eta.ui.model.SystemNoticeCode
 import io.github.mangi.eta.ui.model.SystemNoticeMessageUi
 import io.github.mangi.eta.ui.model.UserMessageUi
@@ -1898,6 +1899,11 @@ internal class AgentAppState(
     }
 
     fun beginMessageEdit(messageId: String) {
+        val pendingSteer = homeState.messages.firstOrNull { it.id == messageId } as? UserMessageUi
+        if (pendingSteer?.steerState == SteerDeliveryState.Pending) {
+            editPendingSteer(pendingSteer)
+            return
+        }
         if (homeState.isStreaming || homeState.messageEdit != null || isBranchingCurrentConversation) return
         if (homeState.roleplay != null) {
             if (messageId !in homeState.roleplayMessages.links) return
@@ -1972,6 +1978,11 @@ internal class AgentAppState(
         }
 
     fun deleteMessageTurn(messageId: String) {
+        val pendingSteer = homeState.messages.firstOrNull { it.id == messageId } as? UserMessageUi
+        if (pendingSteer?.steerState == SteerDeliveryState.Pending) {
+            withdrawPendingSteer(pendingSteer)
+            return
+        }
         if (homeState.isStreaming || homeState.messageEdit != null || isBranchingCurrentConversation) return
         val conversationId = selectedConversationId ?: return
         if (homeState.roleplay != null && messageId.startsWith("greeting-")) {
@@ -2381,6 +2392,12 @@ internal class AgentAppState(
             }
             is AgentEvent.UserSupplementReceived ->
                 insertSupplementMessage(runId, event.index, event.text, persist = persistSupplement)
+
+            is AgentEvent.UserSupplementConsumed ->
+                updateSupplementSteerState(runId, event.index, SteerDeliveryState.Consumed)
+
+            is AgentEvent.UserSupplementWithdrawn ->
+                updateSupplementSteerState(runId, event.index, SteerDeliveryState.Withdrawn)
             is AgentEvent.RunStarted -> if (runStore.isStopRequested(runId)) scope.launch(Dispatchers.IO) {
                 AgentRuntimeClient(appContext, AndroidAgentLogger).cancelRun(runId)
             }
@@ -2623,11 +2640,111 @@ internal class AgentAppState(
             if (messages.any { it.id == id }) {
                 messages
             } else {
-                messages + UserMessageUi(id = id, content = text)
+                messages + UserMessageUi(id = id, content = text, steerState = SteerDeliveryState.Pending)
             }
         }
         refreshConversationSummaries()
         if (persist) persistConversations()
+    }
+
+    private fun updateSupplementSteerState(
+        runId: String,
+        index: Int,
+        state: SteerDeliveryState,
+    ) {
+        val targetId = AgentPendingResultRecovery.supplementMessageId(runId, index)
+        updateMessages(runId, updateTimestamp = false) { messages ->
+            var changed = false
+            val next = messages.map { message ->
+                if (message is UserMessageUi && message.id == targetId && message.steerState != state) {
+                    changed = true
+                    message.copy(steerState = state)
+                } else {
+                    message
+                }
+            }
+            if (changed) next else messages
+        }
+    }
+
+    private fun parseSupplementId(messageId: String): Pair<String, Int>? {
+        if (!messageId.startsWith("user-")) return null
+        val marker = "-supplement-"
+        val idx = messageId.lastIndexOf(marker)
+        if (idx <= 5) return null
+        val runId = messageId.substring(5, idx)
+        val supplementIndex = messageId.substring(idx + marker.length).toIntOrNull() ?: return null
+        if (runId.isBlank() || supplementIndex <= 0) return null
+        return runId to supplementIndex
+    }
+
+    private fun withdrawPendingSteer(message: UserMessageUi) {
+        val conversationId = selectedConversationId ?: return
+        if (message.id.startsWith("debug-steer-")) {
+            markMessageSteerState(conversationId, message.id, SteerDeliveryState.Withdrawn)
+            return
+        }
+        val (runId, supplementIndex) = parseSupplementId(message.id) ?: return
+        scope.launch(Dispatchers.IO) {
+            val ok = AgentRuntimeClient(appContext, AndroidAgentLogger).withdrawSteer(runId, supplementIndex)
+            withContext(Dispatchers.Main) {
+                if (ok) {
+                    markMessageSteerState(conversationId, message.id, SteerDeliveryState.Withdrawn)
+                } else {
+                    markMessageSteerState(conversationId, message.id, SteerDeliveryState.Consumed)
+                    Toast.makeText(appContext, R.string.steer_withdraw_failed_consumed, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
+    private fun editPendingSteer(message: UserMessageUi) {
+        val conversationId = selectedConversationId ?: return
+        if (homeState.input.isNotBlank()) {
+            Toast.makeText(appContext, R.string.steer_edit_clear_input_first, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val parsed = AgentFileReferencePromptCodec.parse(message.content)
+        if (message.id.startsWith("debug-steer-")) {
+            markMessageSteerState(conversationId, message.id, SteerDeliveryState.Withdrawn)
+            val current = conversationsById[conversationId] ?: return
+            updateConversation(conversationId, current.copy(input = parsed.request), updateTimestamp = false)
+            return
+        }
+        val (runId, supplementIndex) = parseSupplementId(message.id) ?: return
+        scope.launch(Dispatchers.IO) {
+            val ok = AgentRuntimeClient(appContext, AndroidAgentLogger).withdrawSteer(runId, supplementIndex)
+            withContext(Dispatchers.Main) {
+                if (ok) {
+                    markMessageSteerState(conversationId, message.id, SteerDeliveryState.Withdrawn)
+                    val current = conversationsById[conversationId] ?: return@withContext
+                    updateConversation(conversationId, current.copy(input = parsed.request), updateTimestamp = false)
+                } else {
+                    markMessageSteerState(conversationId, message.id, SteerDeliveryState.Consumed)
+                    Toast.makeText(appContext, R.string.steer_withdraw_failed_consumed, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
+    private fun markMessageSteerState(
+        conversationId: String,
+        messageId: String,
+        steerState: SteerDeliveryState,
+    ) {
+        val current = conversationsById[conversationId] ?: return
+        var changed = false
+        val updatedMessages = current.messages.map { msg ->
+            if (msg is UserMessageUi && msg.id == messageId && msg.steerState != steerState) {
+                changed = true
+                msg.copy(steerState = steerState)
+            } else {
+                msg
+            }
+        }
+        if (changed) {
+            updateConversation(conversationId, current.copy(messages = updatedMessages), updateTimestamp = false)
+        }
     }
 
     private fun updateMessages(

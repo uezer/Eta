@@ -62,6 +62,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
@@ -109,6 +110,7 @@ import io.github.mangi.eta.ui.model.SystemNoticeMessageUi
 import io.github.mangi.eta.ui.model.ThinkingMessageUi
 import io.github.mangi.eta.ui.model.ToolActivityMessageUi
 import io.github.mangi.eta.ui.model.ToolSummaryMessageUi
+import io.github.mangi.eta.ui.model.SteerDeliveryState
 import io.github.mangi.eta.ui.model.UserMessageUi
 import io.github.mangi.eta.ui.components.SpeechReadAloudButton
 import kotlinx.coroutines.Dispatchers
@@ -390,8 +392,11 @@ private fun UserMessageBubble(
     val clipboardManager = LocalClipboardManager.current
     val tooltipState = rememberTooltipState(isPersistent = true)
     val haptic = LocalHapticFeedback.current
-    LaunchedEffect(actionsEnabled) {
-        if (!actionsEnabled) {
+    val isPendingSteer = message.steerState == SteerDeliveryState.Pending
+    val isWithdrawnSteer = message.steerState == SteerDeliveryState.Withdrawn
+    val effectiveActionsEnabled = actionsEnabled || isPendingSteer
+    LaunchedEffect(effectiveActionsEnabled) {
+        if (!effectiveActionsEnabled) {
             tooltipState.dismiss()
         }
     }
@@ -437,11 +442,27 @@ private fun UserMessageBubble(
                 modifier = Modifier.padding(top = 4.dp),
             )
         }
+        if (isPendingSteer) {
+            Text(
+                text = stringResource(R.string.steer_state_pending),
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.primary,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        } else if (isWithdrawnSteer) {
+            Text(
+                text = stringResource(R.string.steer_state_withdrawn),
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
     }
 
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .alpha(if (isWithdrawnSteer) 0.52f else 1f)
             .padding(
                 start = if (assistantOverlay) 16.dp else 20.dp,
                 end = if (assistantOverlay) 16.dp else 20.dp,
@@ -479,7 +500,9 @@ private fun UserMessageBubble(
                         )
                         MessageTooltipAction(
                             icon = Icons.Rounded.Delete,
-                            label = stringResource(R.string.ui_delete_3755f5),
+                            label = stringResource(
+                                if (isPendingSteer) R.string.steer_action_withdraw else R.string.ui_delete_3755f5
+                            ),
                             onClick = {
                                 tooltipState.dismiss()
                                 onDelete()
@@ -490,7 +513,7 @@ private fun UserMessageBubble(
             },
             state = tooltipState,
             focusable = true,
-            enableUserInput = actionsEnabled,
+            enableUserInput = effectiveActionsEnabled,
         ) {
             Column(
                 horizontalAlignment = Alignment.End,

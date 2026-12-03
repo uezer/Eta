@@ -19,7 +19,13 @@ internal class AgentRunController {
 
     private val lock = ReentrantLock()
     private val pauseCondition = lock.newCondition()
-    private val steeringMessages = ArrayDeque<String>()
+    data class PendingSteer(
+        val id: Int,
+        val text: String,
+    )
+
+    private val steeringMessages = ArrayDeque<PendingSteer>()
+    private var nextAutoSteerId = 1
     private var acceptingSteering = true
     @Volatile
     private var paused = false
@@ -48,25 +54,76 @@ internal class AgentRunController {
         if (prompt.isBlank()) return false
         lock.withLock {
             if (cancelled || !acceptingSteering) return false
-            steeringMessages.addLast(prompt)
+            steeringMessages.addLast(PendingSteer(id = nextAutoSteerId++, text = prompt))
         }
         return true
     }
 
+    /** 以显式索引将补充指令排入队列，便于模型消费前按 ID 撤回或编辑（对齐 Mika RunInbox）。 */
+    fun steer(id: Int, text: String): Boolean {
+        val prompt = text.trim()
+        if (id <= 0 || prompt.isBlank()) return false
+        lock.withLock {
+            if (cancelled || !acceptingSteering) return false
+            if (id >= nextAutoSteerId) nextAutoSteerId = id + 1
+            steeringMessages.addLast(PendingSteer(id = id, text = prompt))
+        }
+        return true
+    }
+
+    /**
+     * 在模型尚未消费前原子撤回一条插话；若已被模型读走、已取消或已关闭则返回 null。
+     */
+    fun withdrawSteer(id: Int): String? =
+        lock.withLock {
+            if (cancelled || !acceptingSteering) return null
+            val iter = steeringMessages.iterator()
+            while (iter.hasNext()) {
+                val entry = iter.next()
+                if (entry.id == id) {
+                    iter.remove()
+                    return entry.text
+                }
+            }
+            null
+        }
+
+    /**
+     * 在模型尚未消费前原地修改队列中某条插话的文本；若已消费或已关闭返回 false。
+     */
+    fun editSteer(id: Int, newText: String): Boolean {
+        val prompt = newText.trim()
+        if (prompt.isBlank()) return false
+        return lock.withLock {
+            if (cancelled || !acceptingSteering) return false
+            val items = steeringMessages.toMutableList()
+            val idx = items.indexOfFirst { it.id == id }
+            if (idx < 0) return false
+            items[idx] = items[idx].copy(text = prompt)
+            steeringMessages.clear()
+            items.forEach(steeringMessages::addLast)
+            true
+        }
+    }
+
     /** 默认逐条消费，避免后来的补充指令越过前一条的模型回合。 */
-    fun pollSteeringMessage(): String? =
+    fun pollSteeringEntry(): PendingSteer? =
         lock.withLock { steeringMessages.pollFirst() }
+
+    fun pollSteeringMessage(): String? = pollSteeringEntry()?.text
 
     /**
      * 自然结束前原子地消费最后一条 steering；若队列为空则永久关闭本 run 的接收入口。
      * 这样 Service 不会在 loop 已返回后仍把补充指令误报为已接收。
      */
-    fun pollSteeringOrSeal(): String? =
+    fun pollSteeringEntryOrSeal(): PendingSteer? =
         lock.withLock {
             steeringMessages.pollFirst()?.let { return it }
             acceptingSteering = false
             null
         }
+
+    fun pollSteeringOrSeal(): String? = pollSteeringEntryOrSeal()?.text
 
     val hasPendingSteering: Boolean
         get() = lock.withLock { steeringMessages.isNotEmpty() }

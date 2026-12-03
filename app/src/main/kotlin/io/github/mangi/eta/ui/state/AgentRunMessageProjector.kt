@@ -86,6 +86,8 @@ internal class AgentRunMessageProjector(
             ensureCompletedThinking(runId, event.round, event.reasoningContent, messages)
         }
         is AgentEvent.RunFinished -> finalizeText(runId, finalizeThinking(runId, messages))
+        is AgentEvent.UserSupplementConsumed,
+        is AgentEvent.UserSupplementWithdrawn,
         is AgentEvent.UserSupplementReceived,
         is AgentEvent.RunStarted,
         is AgentEvent.ProviderRequestStarted,

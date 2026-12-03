@@ -1707,4 +1707,9 @@
   <string name="usage_debug_title">Debug Preview</string>
   <string name="usage_debug_seed">Seed Demo Data</string>
   <string name="usage_debug_clear">Clear Ledger</string>
+  <string name="steer_state_pending">Waiting for assistant</string>
+  <string name="steer_state_withdrawn">Withdrawn</string>
+  <string name="steer_action_withdraw">Withdraw</string>
+  <string name="steer_withdraw_failed_consumed">Assistant has already read this message</string>
+  <string name="steer_edit_clear_input_first">Clear the input box before editing</string>
 </resources>
