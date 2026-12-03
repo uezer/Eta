@@ -73,6 +73,9 @@ sealed interface AppRoute : NavKey {
     data object Workflows : AppRoute
 
     @Serializable
+    data object RunTimeline : AppRoute
+
+    @Serializable
     data object ActiveTasks : AppRoute
 
     @Serializable

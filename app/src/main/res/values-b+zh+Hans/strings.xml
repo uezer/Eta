@@ -1793,4 +1793,6 @@
     <string name="workflows_seed_demo">载入演示工作流（含人工复核态）</string>
     <string name="workflows_runs_section">运行进度 (%1$d)</string>
     <string name="workflows_templates_section">工作流模板 (%1$d)</string>
+    <string name="route_run_timeline">执行时间线与回放</string>
+    <string name="run_timeline_settings_summary">结构化执行时间线、帧级回放、来源溯源与 Markdown/JSON 导出</string>
 </resources>

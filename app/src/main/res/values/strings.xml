@@ -1812,4 +1812,6 @@
     <string name="workflows_seed_demo">Load Demo Workflow (with Review Gate)</string>
     <string name="workflows_runs_section">Recent Runs (%1$d)</string>
     <string name="workflows_templates_section">Workflow Templates (%1$d)</string>
+    <string name="route_run_timeline">Run Timeline &amp; Replay</string>
+    <string name="run_timeline_settings_summary">Structured step timeline, frame playback, sources &amp; report export</string>
 </resources>

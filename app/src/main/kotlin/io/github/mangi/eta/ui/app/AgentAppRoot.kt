@@ -91,6 +91,7 @@ import io.github.mangi.eta.ui.screens.permissions.PermissionHealthScreen
 import io.github.mangi.eta.ui.screens.settings.AssistantOverlaySettingsScreen
 import io.github.mangi.eta.ui.screens.knowledge.KnowledgeCatalogScreen
 import io.github.mangi.eta.ui.screens.checklists.SavedChecklistsScreen
+import io.github.mangi.eta.ui.screens.timeline.RunTimelineScreen
 import io.github.mangi.eta.ui.screens.workflow.WorkflowsScreen
 import io.github.mangi.eta.ui.screens.tasks.SavedTasksScreen
 import io.github.mangi.eta.ui.screens.teach.TeachScreen
@@ -589,6 +590,9 @@ fun AgentAppRoot(
                                 agentState.sendCurrentMessage(stepPrompt)
                             },
                         )
+                    }
+                    entry<AppRoute.RunTimeline>(swipeDismiss = activeSwipeDismiss) {
+                        RunTimelineScreen(onBack = ::popRoute)
                     }
                     entry<AppRoute.ActiveTasks>(swipeDismiss = activeSwipeDismiss) {
                         ActiveTasksScreen(

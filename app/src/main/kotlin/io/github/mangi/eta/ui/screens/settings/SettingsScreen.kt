@@ -595,6 +595,12 @@ private fun SettingsPageContent(
                     onClick = { onNavigate(AppRoute.Workflows) },
                 )
                 ArrowPreference(
+                    title = stringResource(R.string.route_run_timeline),
+                    summary = stringResource(R.string.run_timeline_settings_summary),
+                    startAction = { SettingsIcon(Icons.Rounded.Schedule) },
+                    onClick = { onNavigate(AppRoute.RunTimeline) },
+                )
+                ArrowPreference(
                     title = stringResource(R.string.conversation_title_settings_title),
                     startAction = { SettingsIcon(Icons.Rounded.AutoAwesome) },
                     onClick = { onNavigate(AppRoute.ConversationTitleSettings) },
