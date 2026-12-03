@@ -1760,4 +1760,15 @@
     <string name="teach_saved_subtitle">已将「%1$s」写入应用知识库，后续同类任务将按需自动注入。</string>
     <string name="teach_again_button">再教一个</string>
     <string name="teach_view_knowledge_button">查看知识库</string>
+    <string name="route_saved_tasks">已存任务</string>
+    <string name="saved_tasks_settings_summary">可复用的任务模板，支持 {{变量}} 表单填充</string>
+    <string name="saved_task_new">新建任务模板</string>
+    <string name="saved_task_edit">编辑任务模板</string>
+    <string name="saved_task_title_label">任务名称</string>
+    <string name="saved_task_prompt_label">指令模板（支持 {{变量}} 占位符）</string>
+    <string name="saved_task_fill_run">立即发送</string>
+    <string name="saved_tasks_empty_title">还没有已存任务</string>
+    <string name="saved_tasks_empty_desc">把常用指令存为模板，使用 {{变量}} 标记每次需要填写的内容。</string>
+    <string name="saved_tasks_seed_starters">载入精选模板</string>
+    <string name="saved_tasks_section">已存任务 (%1$d)</string>
 </resources>

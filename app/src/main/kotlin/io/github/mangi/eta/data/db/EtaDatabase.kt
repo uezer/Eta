@@ -28,8 +28,13 @@ import androidx.room.migration.Migration
         ScheduledTaskEntity::class,
         ScheduledTaskRunEntity::class,
         TokenUsageLedgerEntity::class,
+        SavedTaskEntity::class,
+        SavedChecklistEntity::class,
+        WorkflowTemplateEntity::class,
+        WorkflowRunEntity::class,
+        ConversationOrgEntity::class,
     ],
-    version = 32,
+    version = 33,
     exportSchema = false,
 )
 internal abstract class EtaDatabase : RoomDatabase() {
@@ -41,6 +46,10 @@ internal abstract class EtaDatabase : RoomDatabase() {
     abstract fun characterDao(): CharacterDao
     abstract fun scheduledTaskDao(): ScheduledTaskDao
     abstract fun tokenUsageLedgerDao(): TokenUsageLedgerDao
+    abstract fun savedTaskDao(): SavedTaskDao
+    abstract fun savedChecklistDao(): SavedChecklistDao
+    abstract fun workflowDao(): WorkflowDao
+    abstract fun conversationOrgDao(): ConversationOrgDao
 
     companion object {
         @Volatile
@@ -80,6 +89,7 @@ internal abstract class EtaDatabase : RoomDatabase() {
                         MIGRATION_29_30,
                         MIGRATION_30_31,
                         MIGRATION_31_32,
+                        MIGRATION_32_33,
                     )
                     .addCallback(object : Callback() {
                         override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) { createTextChunkCleanup(db) }
@@ -401,6 +411,55 @@ internal abstract class EtaDatabase : RoomDatabase() {
             database.execSQL(
                 "CREATE INDEX IF NOT EXISTS index_token_usage_ledger_bucket_hour " +
                     "ON token_usage_ledger(bucket_hour)"
+            )
+        }
+
+        internal val MIGRATION_32_33 = Migration(32, 33) { database ->
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS saved_tasks (" +
+                    "id TEXT NOT NULL PRIMARY KEY, " +
+                    "title TEXT NOT NULL, " +
+                    "prompt TEXT NOT NULL, " +
+                    "usage_count INTEGER NOT NULL DEFAULT 0, " +
+                    "created_at INTEGER NOT NULL, " +
+                    "updated_at INTEGER NOT NULL)"
+            )
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS saved_checklists (" +
+                    "id TEXT NOT NULL PRIMARY KEY, " +
+                    "title TEXT NOT NULL, " +
+                    "body TEXT NOT NULL, " +
+                    "version INTEGER NOT NULL, " +
+                    "revisions_json TEXT NOT NULL, " +
+                    "updated_at INTEGER NOT NULL)"
+            )
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS workflow_templates (" +
+                    "id TEXT NOT NULL PRIMARY KEY, " +
+                    "revision INTEGER NOT NULL, " +
+                    "title TEXT NOT NULL, " +
+                    "steps_json TEXT NOT NULL, " +
+                    "updated_at INTEGER NOT NULL)"
+            )
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS workflow_runs (" +
+                    "id TEXT NOT NULL PRIMARY KEY, " +
+                    "template_id TEXT NOT NULL, " +
+                    "template_title TEXT NOT NULL, " +
+                    "input TEXT NOT NULL, " +
+                    "phase TEXT NOT NULL, " +
+                    "current_step_index INTEGER NOT NULL, " +
+                    "state_json TEXT NOT NULL, " +
+                    "created_at INTEGER NOT NULL, " +
+                    "updated_at INTEGER NOT NULL)"
+            )
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS conversation_org (" +
+                    "conversation_id TEXT NOT NULL PRIMARY KEY, " +
+                    "project_name TEXT, " +
+                    "archived_at INTEGER, " +
+                    "restored_at INTEGER, " +
+                    "updated_at INTEGER NOT NULL)"
             )
         }
 

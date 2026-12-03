@@ -64,6 +64,9 @@ sealed interface AppRoute : NavKey {
     data object Teach : AppRoute
 
     @Serializable
+    data object SavedTasks : AppRoute
+
+    @Serializable
     data object ActiveTasks : AppRoute
 
     @Serializable

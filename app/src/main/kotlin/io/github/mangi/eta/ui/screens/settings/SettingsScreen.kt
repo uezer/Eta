@@ -577,6 +577,12 @@ private fun SettingsPageContent(
                     onClick = { onNavigate(AppRoute.Teach) },
                 )
                 ArrowPreference(
+                    title = stringResource(R.string.route_saved_tasks),
+                    summary = stringResource(R.string.saved_tasks_settings_summary),
+                    startAction = { SettingsIcon(Icons.Rounded.ImportContacts) },
+                    onClick = { onNavigate(AppRoute.SavedTasks) },
+                )
+                ArrowPreference(
                     title = stringResource(R.string.conversation_title_settings_title),
                     startAction = { SettingsIcon(Icons.Rounded.AutoAwesome) },
                     onClick = { onNavigate(AppRoute.ConversationTitleSettings) },

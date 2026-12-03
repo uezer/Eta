@@ -1779,4 +1779,15 @@
     <string name="teach_saved_subtitle">Saved “%1$s” into App Knowledge for on-demand injection.</string>
     <string name="teach_again_button">Teach Another</string>
     <string name="teach_view_knowledge_button">View Knowledge</string>
+    <string name="route_saved_tasks">Saved Tasks</string>
+    <string name="saved_tasks_settings_summary">Reusable task templates with {{variable}} form fill</string>
+    <string name="saved_task_new">New Task Template</string>
+    <string name="saved_task_edit">Edit Task Template</string>
+    <string name="saved_task_title_label">Template title</string>
+    <string name="saved_task_prompt_label">Prompt (use {{variable}} for fill-in fields)</string>
+    <string name="saved_task_fill_run">Run Now</string>
+    <string name="saved_tasks_empty_title">No Saved Tasks Yet</string>
+    <string name="saved_tasks_empty_desc">Save recurring prompts with {{variable}} placeholders and fill them before running.</string>
+    <string name="saved_tasks_seed_starters">Load Starter Templates</string>
+    <string name="saved_tasks_section">Saved Tasks (%1$d)</string>
 </resources>

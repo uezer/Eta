@@ -1657,4 +1657,15 @@
     <string name="teach_saved_subtitle">已將「%1$s」寫入應用知識庫。</string>
     <string name="teach_again_button">再教一個</string>
     <string name="teach_view_knowledge_button">查看知識庫</string>
+    <string name="route_saved_tasks">已存任務</string>
+    <string name="saved_tasks_settings_summary">可複用的任務範本，支援 {{變數}} 表單填充</string>
+    <string name="saved_task_new">新增任務範本</string>
+    <string name="saved_task_edit">編輯任務範本</string>
+    <string name="saved_task_title_label">任務名稱</string>
+    <string name="saved_task_prompt_label">指令範本（支援 {{變數}} 預留位置）</string>
+    <string name="saved_task_fill_run">立即傳送</string>
+    <string name="saved_tasks_empty_title">還沒有已存任務</string>
+    <string name="saved_tasks_empty_desc">將常用指令存為範本，使用 {{變數}} 標記每次填寫內容。</string>
+    <string name="saved_tasks_seed_starters">載入精選範本</string>
+    <string name="saved_tasks_section">已存任務 (%1$d)</string>
 </resources>

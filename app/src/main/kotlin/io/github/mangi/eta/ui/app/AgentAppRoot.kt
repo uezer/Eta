@@ -90,6 +90,7 @@ import io.github.mangi.eta.ui.screens.memory.AgentMemoryScreen
 import io.github.mangi.eta.ui.screens.permissions.PermissionHealthScreen
 import io.github.mangi.eta.ui.screens.settings.AssistantOverlaySettingsScreen
 import io.github.mangi.eta.ui.screens.knowledge.KnowledgeCatalogScreen
+import io.github.mangi.eta.ui.screens.tasks.SavedTasksScreen
 import io.github.mangi.eta.ui.screens.teach.TeachScreen
 import io.github.mangi.eta.ui.screens.usage.TokenUsageScreen
 import io.github.mangi.eta.ui.screens.tasks.ActiveTasksScreen
@@ -558,6 +559,15 @@ fun AgentAppRoot(
                         TeachScreen(
                             onBack = ::popRoute,
                             onOpenKnowledgeCatalog = { pushRoute(AppRoute.KnowledgeCatalog) },
+                        )
+                    }
+                    entry<AppRoute.SavedTasks>(swipeDismiss = activeSwipeDismiss) {
+                        SavedTasksScreen(
+                            onBack = ::popRoute,
+                            onRunPrompt = { renderedPrompt ->
+                                navigator.popToHome()
+                                agentState.sendCurrentMessage(renderedPrompt)
+                            },
                         )
                     }
                     entry<AppRoute.ActiveTasks>(swipeDismiss = activeSwipeDismiss) {
