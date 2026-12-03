@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Call
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -111,6 +113,7 @@ internal fun AgentAppShell(
     onOpenSkills: () -> Unit,
     onOpenScheduledTasks: () -> Unit = {},
     onOpenPersonalAgent: () -> Unit = {},
+    onOpenVoiceCall: () -> Unit = {},
     onOpenCharacters: () -> Unit,
     onOpenPermissions: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -146,6 +149,7 @@ internal fun AgentAppShell(
                         onNewConversation = onNewConversation,
                         onOpenTerminal = onOpenTerminal,
                         onOpenBrowser = onOpenBrowser,
+                        onOpenVoiceCall = onOpenVoiceCall,
                         homeTitle = homeTitle,
                         homeCharacter = homeCharacter,
                         homeModelPickerState = homeModelPickerState,
@@ -227,6 +231,7 @@ private fun AgentTopBar(
     onNewConversation: () -> Unit,
     onOpenTerminal: () -> Unit,
     onOpenBrowser: () -> Unit,
+    onOpenVoiceCall: () -> Unit,
     homeTitle: String?,
     homeCharacter: RoleplayChatUi?,
     homeModelPickerState: AgentModelPickerUiState?,
@@ -243,6 +248,7 @@ private fun AgentTopBar(
             onNewConversation = onNewConversation,
             onOpenTerminal = onOpenTerminal,
             onOpenBrowser = onOpenBrowser,
+            onOpenVoiceCall = onOpenVoiceCall,
         ) {
             AgentTopBarChatHeader(
                 conversationTitle = homeTitle,
@@ -274,6 +280,7 @@ private fun HomeTopBar(
     onNewConversation: () -> Unit,
     onOpenTerminal: () -> Unit,
     onOpenBrowser: () -> Unit,
+    onOpenVoiceCall: () -> Unit,
     centerContent: @Composable () -> Unit,
 ) {
     val surfaceColor = MiuixTheme.colorScheme.surface
@@ -335,6 +342,17 @@ private fun HomeTopBar(
                 contentAlignment = Alignment.Center,
             ) {
                 centerContent()
+            }
+            GlassIconButton(
+                onClick = onOpenVoiceCall,
+                backdrop = buttonBackdrop,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Call,
+                    modifier = Modifier.size(22.dp),
+                    tint = MiuixTheme.colorScheme.onSurface,
+                    contentDescription = stringResource(R.string.route_voice_call),
+                )
             }
             TopBarOverflowMenu(
                 backdrop = buttonBackdrop,
@@ -480,6 +498,8 @@ private fun titleForRoute(route: AppRoute?): String = when (route) {
     is AppRoute.RunTimeline -> stringResource(R.string.route_run_timeline)
     is AppRoute.ConversationProjects -> stringResource(R.string.route_conversation_projects)
     is AppRoute.PersonalAgent -> stringResource(R.string.route_personal_agent)
+    is AppRoute.VoicePacks -> stringResource(R.string.route_voice_packs)
+    is AppRoute.VoiceCall -> stringResource(R.string.route_voice_call)
     is AppRoute.ActiveTasks -> stringResource(R.string.active_tasks_title)
     is AppRoute.Characters -> stringResource(R.string.conversation_dock_characters)
     is AppRoute.CharacterDetail -> stringResource(R.string.ui_misc_route_character_detail)

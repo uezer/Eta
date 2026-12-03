@@ -93,6 +93,9 @@ import io.github.mangi.eta.ui.screens.knowledge.KnowledgeCatalogScreen
 import io.github.mangi.eta.ui.screens.checklists.SavedChecklistsScreen
 import io.github.mangi.eta.ui.screens.conversations.ConversationProjectsScreen
 import io.github.mangi.eta.ui.screens.personal.PersonalAgentScreen
+import io.github.mangi.eta.ui.screens.voice.VoicePacksScreen
+import io.github.mangi.eta.ui.screens.voicecall.VoiceCallMiniBar
+import io.github.mangi.eta.ui.screens.voicecall.VoiceCallScreen
 import io.github.mangi.eta.ui.screens.timeline.RunTimelineScreen
 import io.github.mangi.eta.ui.screens.workflow.WorkflowsScreen
 import io.github.mangi.eta.ui.screens.tasks.SavedTasksScreen
@@ -386,6 +389,7 @@ fun AgentAppRoot(
             onOpenSkills = { pushRoute(AppRoute.Skills) },
             onOpenScheduledTasks = { pushRoute(AppRoute.ScheduledTasks) },
             onOpenPersonalAgent = { pushRoute(AppRoute.PersonalAgent) },
+            onOpenVoiceCall = { pushRoute(AppRoute.VoiceCall) },
             onOpenCharacters = { pushRoute(AppRoute.Characters) },
             onOpenPermissions = { pushRoute(AppRoute.Permissions) },
             onOpenSettings = { pushRoute(AppRoute.Settings) },
@@ -406,6 +410,11 @@ fun AgentAppRoot(
                     .then(if (applyShellPadding) Modifier.padding(padding) else Modifier)
             ) {
                 content(padding)
+                if (route !is AppRoute.VoiceCall) {
+                    VoiceCallMiniBar(
+                        onReturnToCall = { pushRoute(AppRoute.VoiceCall) },
+                    )
+                }
             }
         }
     }
@@ -596,6 +605,12 @@ fun AgentAppRoot(
                     }
                     entry<AppRoute.RunTimeline>(swipeDismiss = activeSwipeDismiss) {
                         RunTimelineScreen(onBack = ::popRoute)
+                    }
+                    entry<AppRoute.VoiceCall>(swipeDismiss = activeSwipeDismiss) {
+                        VoiceCallScreen(onMinimizeBack = ::popRoute)
+                    }
+                    entry<AppRoute.VoicePacks>(swipeDismiss = activeSwipeDismiss) {
+                        VoicePacksScreen(onBack = ::popRoute)
                     }
                     entry<AppRoute.PersonalAgent>(swipeDismiss = activeSwipeDismiss) {
                         PersonalAgentScreen(
