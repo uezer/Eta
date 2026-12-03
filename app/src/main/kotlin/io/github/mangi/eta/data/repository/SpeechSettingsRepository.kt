@@ -33,6 +33,23 @@ internal object SpeechSettingsRepository {
     suspend fun deepSeekProviderCredentials(): Pair<String, String>? =
         WebToolsSettingsRepository.deepSeekProviderCredentials()
 
+    /**
+     * 当系统内置语音识别不可用或启动失败时，按优先级解析一个已配置好凭据的云端 ASR 作为自动回退。
+     * 未配置任何云端凭据时返回 null。
+     */
+    fun resolveCloudFallbackAsr(
+        settings: SpeechSettings,
+        credentials: SpeechCredentials,
+        hasProviderDeepSeekKey: Boolean = false,
+    ): AsrProvider? = when {
+        credentials.qwenAsr.isNotBlank() -> AsrProvider.QWEN_REALTIME
+        credentials.doubaoAsr.isNotBlank() &&
+            (!settings.doubaoAsr.legacyAuth || settings.doubaoAsr.appId.isNotBlank()) -> AsrProvider.DOUBAO
+        credentials.mimoAsr.isNotBlank() -> AsrProvider.MIMO
+        credentials.deepseekAsr.isNotBlank() || hasProviderDeepSeekKey -> AsrProvider.DEEPSEEK
+        else -> null
+    }
+
     /** 若 DeepSeek 语音未单独填写凭据，自动复用模型提供商中已配置的 DeepSeek Key 与地址。 */
     suspend fun resolveDeepSeekFallback(
         settings: SpeechSettings,

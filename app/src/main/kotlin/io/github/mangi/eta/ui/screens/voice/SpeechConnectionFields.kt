@@ -10,8 +10,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import io.github.mangi.eta.R
+import io.github.mangi.eta.agent.voice.asr.SystemSpeechRecognizer
+import io.github.mangi.eta.data.repository.SpeechSettingsRepository
 import io.github.mangi.eta.data.model.AsrProvider
 import io.github.mangi.eta.data.model.DoubaoSpeechConfig
 import io.github.mangi.eta.data.model.QwenSpeechConfig
@@ -32,6 +36,7 @@ import androidx.compose.runtime.setValue
 internal fun SpeechConnectionSection(store: SpeechSettingsStore, synthesis: Boolean) {
     if (!synthesis) {
         when (store.settings.asr) {
+            AsrProvider.SYSTEM -> SystemAsrConnectionSection(store)
             AsrProvider.MIMO -> MimoAsrConnectionSection(store)
             AsrProvider.DEEPSEEK -> DeepSeekAsrConnectionSection(store)
             AsrProvider.QWEN_REALTIME, AsrProvider.QWEN_FLASH, AsrProvider.QWEN_FILE, AsrProvider.DOUBAO ->
@@ -46,6 +51,47 @@ internal fun SpeechConnectionSection(store: SpeechSettingsStore, synthesis: Bool
         TtsProvider.MINIMAX -> MiniMaxConnectionSection(store)
         TtsProvider.MIMO -> MimoTtsConnectionSection(store)
         TtsProvider.DEEPSEEK -> DeepSeekTtsConnectionSection(store)
+    }
+}
+
+@Composable
+internal fun SystemAsrConnectionSection(
+    store: SpeechSettingsStore,
+    debugCapabilityOverride: String? = null,
+    debugFallbackOverride: String? = null,
+) {
+    val context = LocalContext.current
+    val capability = remember(context) { SystemSpeechRecognizer.capability(context) }
+    val statusSummary = debugCapabilityOverride ?: when {
+        capability.onDevice -> stringResource(R.string.speech_system_status_on_device)
+        capability.available -> stringResource(
+            R.string.speech_system_status_online_service,
+            capability.externalServices.size,
+        )
+        else -> stringResource(R.string.speech_system_status_unavailable)
+    }
+    val fallbackProvider = SpeechSettingsRepository.resolveCloudFallbackAsr(
+        store.settings,
+        store.credentials,
+        hasProviderDeepSeekKey = store.hasProviderDeepSeekKey,
+    )
+    val fallbackSummary = debugFallbackOverride ?: if (fallbackProvider != null) {
+        stringResource(R.string.speech_system_fallback_ready, fallbackProvider.label())
+    } else {
+        stringResource(R.string.speech_system_fallback_none)
+    }
+    Column {
+        SpeechGroupCard(title = stringResource(R.string.speech_system_status_group)) {
+            BasicComponent(
+                title = stringResource(R.string.speech_system_service_title),
+                summary = statusSummary,
+            )
+            BasicComponent(
+                title = stringResource(R.string.speech_system_fallback_title),
+                summary = fallbackSummary,
+            )
+        }
+        SpeechNote(stringResource(R.string.speech_system_connection_note))
     }
 }
 

@@ -13,22 +13,21 @@ class SpeechSettingsTest {
         coerceInputValues = true
     }
 
-    @Test fun legacySystemRecognitionMigratesToDefaultOnlineProviderAndPreservesOtherSettings() {
+    @Test fun systemRecognitionIsDefaultWithoutCredentialsAndPreservesOtherSettings() {
         val config = json.decodeFromString<SpeechSettings>("{}")
-        assertEquals(AsrProvider.QWEN_REALTIME, config.asr)
+        assertEquals(AsrProvider.SYSTEM, config.asr)
         assertEquals(TtsProvider.NONE, config.tts)
         assertFalse(config.autoSpeak)
         assertTrue(config.recognitionEnabled)
-        assertThrows(SpeechFailure::class.java) {
-            validateSpeechSettings(config, SpeechCredentials(), synthesis = false)
-        }
-        val legacy = json.decodeFromString<SpeechSettings>(
+        // 系统内置识别免配 Key 校验直接通过
+        validateSpeechSettings(config, SpeechCredentials(), synthesis = false)
+        val restored = json.decodeFromString<SpeechSettings>(
             """{"asr":"SYSTEM","tts":"DOUBAO","autoSpeak":true,"refineTranscript":true}""",
         )
-        assertEquals(AsrProvider.QWEN_REALTIME, legacy.asr)
-        assertEquals(TtsProvider.DOUBAO, legacy.tts)
-        assertTrue(legacy.autoSpeak)
-        assertTrue(legacy.refineTranscript)
+        assertEquals(AsrProvider.SYSTEM, restored.asr)
+        assertEquals(TtsProvider.DOUBAO, restored.tts)
+        assertTrue(restored.autoSpeak)
+        assertTrue(restored.refineTranscript)
     }
 
     @Test fun switchingServicesPreservesIndependentConfigurations() {

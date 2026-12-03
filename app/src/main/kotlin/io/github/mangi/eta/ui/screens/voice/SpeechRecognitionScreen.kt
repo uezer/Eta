@@ -5,8 +5,11 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import io.github.mangi.eta.BuildConfig
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -39,6 +42,7 @@ internal fun SpeechRecognitionScreen(onBack: () -> Unit, onOpenOss: () -> Unit) 
     val settings = store.settings
     val asrLabels = AsrProvider.entries.map { it.label() }
     val asrNoteRes = when (settings.asr) {
+        AsrProvider.SYSTEM -> R.string.speech_asr_note_system
         AsrProvider.QWEN_REALTIME, AsrProvider.DOUBAO -> R.string.speech_asr_note_streaming
         AsrProvider.QWEN_FLASH -> R.string.speech_asr_note_flash
         AsrProvider.QWEN_FILE -> R.string.speech_asr_note_file
@@ -46,9 +50,10 @@ internal fun SpeechRecognitionScreen(onBack: () -> Unit, onOpenOss: () -> Unit) 
         AsrProvider.DEEPSEEK -> R.string.speech_asr_note_deepseek
     }
     val showQwenLanguage = when (settings.asr) {
-        AsrProvider.QWEN_REALTIME, AsrProvider.QWEN_FLASH, AsrProvider.QWEN_FILE -> true
+        AsrProvider.SYSTEM, AsrProvider.QWEN_REALTIME, AsrProvider.QWEN_FLASH, AsrProvider.QWEN_FILE -> true
         AsrProvider.DOUBAO, AsrProvider.MIMO, AsrProvider.DEEPSEEK -> false
     }
+    var debugPreviewMode by remember { mutableIntStateOf(0) }
 
     ScaffoldPage(
         title = stringResource(R.string.speech_recognition_title),
@@ -86,7 +91,23 @@ internal fun SpeechRecognitionScreen(onBack: () -> Unit, onOpenOss: () -> Unit) 
                 }
             }
             item(key = "connection") {
-                SpeechConnectionSection(store, synthesis = false)
+                if (BuildConfig.DEBUG && settings.asr == AsrProvider.SYSTEM && debugPreviewMode != 0) {
+                    val (capText, fbText) = when (debugPreviewMode) {
+                        1 -> stringResource(R.string.speech_system_status_on_device) to
+                            stringResource(R.string.speech_system_fallback_none)
+                        2 -> stringResource(R.string.speech_system_status_unavailable) to
+                            stringResource(R.string.speech_system_fallback_ready, AsrProvider.QWEN_REALTIME.label())
+                        else -> stringResource(R.string.speech_system_status_unavailable) to
+                            stringResource(R.string.speech_system_fallback_none)
+                    }
+                    SystemAsrConnectionSection(
+                        store = store,
+                        debugCapabilityOverride = capText,
+                        debugFallbackOverride = fbText,
+                    )
+                } else {
+                    SpeechConnectionSection(store, synthesis = false)
+                }
             }
             if (showQwenLanguage) {
                 item(key = "language") {
@@ -118,6 +139,25 @@ internal fun SpeechRecognitionScreen(onBack: () -> Unit, onOpenOss: () -> Unit) 
             item(key = "test") {
                 SpeechRecognitionTestSection(store)
             }
+            if (BuildConfig.DEBUG && settings.asr == AsrProvider.SYSTEM) {
+                item(key = "debug_system_preview") {
+                    val previewLabels = listOf(
+                        stringResource(R.string.speech_debug_preview_real),
+                        stringResource(R.string.speech_debug_preview_on_device),
+                        stringResource(R.string.speech_debug_preview_fallback_cloud),
+                        stringResource(R.string.speech_debug_preview_unavailable),
+                    )
+                    SpeechGroupCard(title = stringResource(R.string.speech_debug_preview_group)) {
+                        GlassDropdownPreference(
+                            title = stringResource(R.string.speech_debug_preview_state),
+                            items = previewLabels,
+                            selectedIndex = debugPreviewMode,
+                            backdrop = currentGlassOverlayBackdrop(),
+                            onSelectedIndexChange = { debugPreviewMode = it },
+                        )
+                    }
+                }
+            }
         } else {
             item(key = "recognition_disabled_note") {
                 SpeechNote(stringResource(R.string.speech_recognition_disabled_note))
@@ -134,7 +174,7 @@ internal fun SpeechRecognitionScreen(onBack: () -> Unit, onOpenOss: () -> Unit) 
 @Composable
 private fun SpeechResultSection(store: SpeechSettingsStore) {
     val settings = store.settings
-    val streaming = settings.asr == AsrProvider.QWEN_REALTIME || settings.asr == AsrProvider.DOUBAO
+    val streaming = settings.asr == AsrProvider.SYSTEM || settings.asr == AsrProvider.QWEN_REALTIME || settings.asr == AsrProvider.DOUBAO
     val options = SpeechSettings.AUTO_SEND_SILENCE_OPTIONS
     val optionLabels = options.map { millis ->
         if (millis == 0) {

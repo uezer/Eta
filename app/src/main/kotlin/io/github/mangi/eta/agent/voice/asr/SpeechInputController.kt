@@ -2,6 +2,15 @@ package io.github.mangi.eta.agent.voice.asr
 
 import android.content.Context
 import io.github.mangi.eta.R
+import io.github.mangi.eta.agent.voice.audio.SpeechAudioCapture
+import io.github.mangi.eta.agent.voice.audio.SpeechAudioLease
+import io.github.mangi.eta.agent.voice.audio.SpeechErrorCode
+import io.github.mangi.eta.agent.voice.audio.SpeechFailure
+import io.github.mangi.eta.agent.voice.audio.SpeechRecorder
+import io.github.mangi.eta.agent.voice.audio.collectSpeechAudio
+import io.github.mangi.eta.agent.voice.audio.speechFailure
+import io.github.mangi.eta.agent.voice.audio.validateSpeechSettings
+import io.github.mangi.eta.agent.voice.ui.EtaSpeechPhase
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.core.AppStrings
 import io.github.mangi.eta.data.model.AsrProvider
@@ -19,15 +28,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
-import io.github.mangi.eta.agent.voice.ui.EtaSpeechPhase
-import io.github.mangi.eta.agent.voice.audio.SpeechAudioCapture
-import io.github.mangi.eta.agent.voice.audio.SpeechAudioLease
-import io.github.mangi.eta.agent.voice.audio.SpeechErrorCode
-import io.github.mangi.eta.agent.voice.audio.SpeechFailure
-import io.github.mangi.eta.agent.voice.audio.SpeechRecorder
-import io.github.mangi.eta.agent.voice.audio.collectSpeechAudio
-import io.github.mangi.eta.agent.voice.audio.speechFailure
-import io.github.mangi.eta.agent.voice.audio.validateSpeechSettings
 
 internal data class SpeechInputState(
     val phase: EtaSpeechPhase = EtaSpeechPhase.IDLE,
@@ -49,6 +49,16 @@ internal class SpeechInputController(
     private val afterCapture: () -> Unit = {},
     private val refiner: SpeechTranscriptRefiner = SpeechTranscriptRefiner(),
     private val createRecorder: () -> SpeechAudioCapture = ::SpeechRecorder,
+    private val recognizeSystem: suspend (
+        Context,
+        SpeechSettings,
+        Boolean,
+        Int,
+        (() -> Unit) -> Unit,
+        () -> Unit,
+        (Float) -> Unit,
+        (String) -> Unit,
+    ) -> String = ::recognizeWithSystemSpeech,
     private val recognizeStream: suspend (
         SpeechSettings,
         SpeechCredentials,
@@ -67,6 +77,9 @@ internal class SpeechInputController(
     ) -> String = ::recognizeSpeechFile,
     private val loadSettings: suspend () -> SpeechSettings = SpeechSettingsRepository::settings,
     private val loadCredentials: suspend () -> SpeechCredentials = { SpeechSettingsRepository.credentials(context) },
+    private val hasProviderDeepSeekKey: suspend () -> Boolean = {
+        SpeechSettingsRepository.deepSeekProviderCredentials() != null
+    },
     private val onHoldResult: ((String) -> Unit)? = null,
     private val onResult: (String) -> Unit,
 ) {
@@ -76,6 +89,7 @@ internal class SpeechInputController(
     private var finishRequested = false
     private var job: Job? = null
     private var recorder: SpeechAudioCapture? = null
+    private var systemFinish: (() -> Unit)? = null
     private var lease: SpeechAudioLease? = null
     private var capturing = false
 
@@ -97,99 +111,108 @@ internal class SpeechInputController(
                 if (!rawConfig.recognitionEnabled) return@launch
                 lease = SpeechAudioLease(context) { cancel() }.also { it.acquire(playback = false) }
                 val rawSecrets = credentials ?: loadCredentials()
-                val (config, secrets) = SpeechSettingsRepository.resolveDeepSeekFallback(rawConfig, rawSecrets)
-                validateSpeechSettings(config, secrets, synthesis = false)
-                val endpointSilenceMs = if (automaticEndpoint && !holdToTalk) config.autoSendSilenceMs else 0
-                val audio = createRecorder()
-                recorder = audio
+                val (initialConfig, initialSecrets) = SpeechSettingsRepository.resolveDeepSeekFallback(rawConfig, rawSecrets)
+                validateSpeechSettings(initialConfig, initialSecrets, synthesis = false)
+                val endpointSilenceMs = if (automaticEndpoint && !holdToTalk) initialConfig.autoSendSilenceMs else 0
+
                 fun update(transform: (SpeechInputState) -> SpeechInputState) {
                     scope.launch(Dispatchers.Main.immediate) {
                         if (generation == session) mutableState.value = transform(mutableState.value)
                     }
                 }
-                val text = coroutineScope {
-                    var recording: Job? = null
-                    val begin = {
-                        if (recording == null) {
-                            beforeCapture()
-                            capturing = true
-                            recording = launch {
-                                try {
-                                    audio.record(
-                                        onReady = {
-                                            update {
-                                                it.copy(
-                                                    phase = EtaSpeechPhase.LISTENING,
-                                                    progress = if (it.holdToTalk) {
-                                                        AppStrings.get(
-                                                            R.string.voice_i18n_progress_hold_to_talk,
-                                                            "松开发送，移出取消",
-                                                        )
-                                                    } else {
-                                                        AppStrings.get(
-                                                            R.string.voice_i18n_progress_listening_tap_done,
-                                                            "正在聆听，点击完成结束",
-                                                        )
-                                                    },
-                                                )
-                                            }
-                                        },
-                                        onLevel = { level -> update { it.copy(level = level) } },
-                                    )
-                                } finally {
-                                    if (generation == session) releaseCapture()
-                                }
-                                update {
-                                    it.copy(
-                                        phase = EtaSpeechPhase.RECOGNIZING,
-                                        level = 0f,
-                                        progress = if (it.holdToTalk) {
-                                            AppStrings.get(
-                                                R.string.voice_i18n_progress_recognizing_and_sending,
-                                                "正在识别并发送",
-                                            )
-                                        } else {
-                                            AppStrings.get(R.string.voice_i18n_progress_recognizing, "正在识别")
-                                        },
-                                    )
-                                }
-                            }
-                        }
-                        Unit
-                    }
-                    try {
-                        if (config.asr == AsrProvider.QWEN_REALTIME || config.asr == AsrProvider.DOUBAO) {
-                            recognizeStream(
-                                config,
-                                secrets,
-                                audio.frames,
-                                begin,
-                                { preview -> update { it.copy(preview = preview) } },
-                                { audio.finish() },
-                                endpointSilenceMs,
-                            )
-                        } else {
-                            begin()
-                            val wav = withTimeout(65_000) { collectSpeechAudio(audio.frames) }
-                            // 关闭通道可能同步唤醒收集器，旧会话不能在取消传播完成前启动请求。
-                            coroutineContext.ensureActive()
-                            if (generation != session) throw CancellationException("Speech session replaced")
-                            recognizeFile(context, config, secrets, wav) { progress ->
-                                update { it.copy(phase = EtaSpeechPhase.RECOGNIZING, progress = progress) }
-                            }
-                        }
-                    } finally {
-                        audio.cancel()
-                        recording?.cancel()
-                    }
+
+                fun listeningProgress(isHold: Boolean): String = if (isHold) {
+                    AppStrings.get(
+                        R.string.voice_i18n_progress_hold_to_talk,
+                        "松开发送，移出取消",
+                    )
+                } else {
+                    AppStrings.get(
+                        R.string.voice_i18n_progress_listening_tap_done,
+                        "正在聆听，点击完成结束",
+                    )
                 }
+
+                val text = if (initialConfig.asr == AsrProvider.SYSTEM) {
+                    try {
+                        beforeCapture()
+                        capturing = true
+                        try {
+                            recognizeSystem(
+                                context,
+                                initialConfig,
+                                holdToTalk,
+                                endpointSilenceMs,
+                                { finishCallback ->
+                                    if (generation == session) systemFinish = finishCallback
+                                },
+                                {
+                                    update {
+                                        it.copy(
+                                            phase = EtaSpeechPhase.LISTENING,
+                                            progress = listeningProgress(it.holdToTalk),
+                                        )
+                                    }
+                                },
+                                { level -> update { it.copy(level = level) } },
+                                { preview -> update { it.copy(preview = preview) } },
+                            )
+                        } finally {
+                            systemFinish = null
+                            if (generation == session) releaseCapture()
+                        }
+                    } catch (unavailable: SystemSpeechUnavailableException) {
+                        val providerDeepSeek = runCatching { hasProviderDeepSeekKey() }.getOrDefault(false)
+                        val fallbackProvider = SpeechSettingsRepository.resolveCloudFallbackAsr(
+                            initialConfig,
+                            initialSecrets,
+                            hasProviderDeepSeekKey = providerDeepSeek,
+                        ) ?: throw unavailable.failure
+                        AndroidAgentLogger.warn(
+                            "Eta system speech unavailable; falling back to cloud ASR provider=$fallbackProvider",
+                        )
+                        val (fallbackConfig, fallbackSecrets) = SpeechSettingsRepository.resolveDeepSeekFallback(
+                            initialConfig.copy(asr = fallbackProvider),
+                            initialSecrets,
+                        )
+                        validateSpeechSettings(fallbackConfig, fallbackSecrets, synthesis = false)
+                        update {
+                            it.copy(
+                                phase = EtaSpeechPhase.STARTING,
+                                level = 0f,
+                                progress = AppStrings.get(
+                                    R.string.voice_i18n_system_asr_fallback_cloud,
+                                    "系统识别不可用，已切换云端识别",
+                                ),
+                            )
+                        }
+                        runCloudRecognition(
+                            session = session,
+                            config = fallbackConfig,
+                            secrets = fallbackSecrets,
+                            endpointSilenceMs = endpointSilenceMs,
+                            update = ::update,
+                            listeningProgress = ::listeningProgress,
+                        )
+                    }
+                } else {
+                    runCloudRecognition(
+                        session = session,
+                        config = initialConfig,
+                        secrets = initialSecrets,
+                        endpointSilenceMs = endpointSilenceMs,
+                        update = ::update,
+                        listeningProgress = ::listeningProgress,
+                    )
+                }
+
                 if (text.isBlank()) {
                     throw SpeechFailure(
                         SpeechErrorCode.NO_SPEECH,
                         AppStrings.get(R.string.voice_i18n_no_speech_recognized, "没有识别到语音，请重试"),
                     )
                 }
-                val final = refined(session, config.refineTranscript, text)
+                val final = refined(session, initialConfig.refineTranscript, text)
                 if (generation == session) {
                     val holdMode = mutableState.value.holdToTalk
                     cancel()
@@ -218,6 +241,84 @@ internal class SpeechInputController(
         }
     }
 
+    private suspend fun runCloudRecognition(
+        session: Long,
+        config: SpeechSettings,
+        secrets: SpeechCredentials,
+        endpointSilenceMs: Int,
+        update: ((SpeechInputState) -> SpeechInputState) -> Unit,
+        listeningProgress: (Boolean) -> String,
+    ): String {
+        val audio = createRecorder()
+        recorder = audio
+        return coroutineScope {
+            var recording: Job? = null
+            val begin = {
+                if (recording == null) {
+                    beforeCapture()
+                    capturing = true
+                    recording = launch {
+                        try {
+                            audio.record(
+                                onReady = {
+                                    update {
+                                        it.copy(
+                                            phase = EtaSpeechPhase.LISTENING,
+                                            progress = listeningProgress(it.holdToTalk),
+                                        )
+                                    }
+                                },
+                                onLevel = { level -> update { it.copy(level = level) } },
+                            )
+                        } finally {
+                            if (generation == session) releaseCapture()
+                        }
+                        update {
+                            it.copy(
+                                phase = EtaSpeechPhase.RECOGNIZING,
+                                level = 0f,
+                                progress = if (it.holdToTalk) {
+                                    AppStrings.get(
+                                        R.string.voice_i18n_progress_recognizing_and_sending,
+                                        "正在识别并发送",
+                                    )
+                                } else {
+                                    AppStrings.get(R.string.voice_i18n_progress_recognizing, "正在识别")
+                                },
+                            )
+                        }
+                    }
+                }
+                Unit
+            }
+            try {
+                if (config.asr == AsrProvider.QWEN_REALTIME || config.asr == AsrProvider.DOUBAO) {
+                    recognizeStream(
+                        config,
+                        secrets,
+                        audio.frames,
+                        begin,
+                        { preview -> update { it.copy(preview = preview) } },
+                        { audio.finish() },
+                        endpointSilenceMs,
+                    )
+                } else {
+                    begin()
+                    val wav = withTimeout(65_000) { collectSpeechAudio(audio.frames) }
+                    // 关闭通道可能同步唤醒收集器，旧会话不能在取消传播完成前启动请求。
+                    coroutineContext.ensureActive()
+                    if (generation != session) throw CancellationException("Speech session replaced")
+                    recognizeFile(context, config, secrets, wav) { progress ->
+                        update { it.copy(phase = EtaSpeechPhase.RECOGNIZING, progress = progress) }
+                    }
+                }
+            } finally {
+                audio.cancel()
+                recording?.cancel()
+            }
+        }
+    }
+
     /** 纠错失败不影响交付；只有纠错仍属于当前会话时才展示进度。 */
     private suspend fun refined(session: Long, refineTranscript: Boolean, text: String): String {
         if (!refineTranscript || generation != session) return text
@@ -241,7 +342,7 @@ internal class SpeechInputController(
         if (!mutableState.value.active || finishRequested) return
         finishRequested = true
         if (mutableState.value.phase == EtaSpeechPhase.STARTING) { cancel(); return }
-        recorder?.finish()
+        systemFinish?.invoke() ?: recorder?.finish()
         val progressText = if (mutableState.value.holdToTalk) {
             AppStrings.get(R.string.voice_i18n_progress_recognizing_and_sending, "正在识别并发送")
         } else {
@@ -255,6 +356,7 @@ internal class SpeechInputController(
         finishRequested = false
         // 先取消识别协程，避免关闭录音通道被当作正常录音完成而提交请求。
         job?.cancel(); job = null
+        systemFinish = null
         recorder?.cancel(); recorder = null
         releaseCapture()
         lease?.close(); lease = null

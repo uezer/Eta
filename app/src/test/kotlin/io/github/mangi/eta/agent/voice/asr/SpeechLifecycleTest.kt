@@ -67,7 +67,7 @@ class SpeechLifecycleTest {
 
     private fun start(
         target: SpeechInputController = controller,
-        settings: SpeechSettings = SpeechSettings(),
+        settings: SpeechSettings = SpeechSettings(asr = AsrProvider.QWEN_REALTIME),
         holdToTalk: Boolean = false,
     ): FakeStreamSession {
         target.start(
@@ -169,7 +169,7 @@ class SpeechLifecycleTest {
     @Test fun overlaySubmitsAfterPauseByDefault() {
         val overlay = createController(automaticEndpoint = true)
         try {
-            val session = start(overlay, SpeechSettings())
+            val session = start(overlay, SpeechSettings(asr = AsrProvider.QWEN_REALTIME))
             assertEquals(SpeechSettings.DEFAULT_AUTO_SEND_SILENCE_MS, session.endpointSilenceMs)
             session.serverEndpoint("打开设置")
             shadowOf(Looper.getMainLooper()).idle()
@@ -182,8 +182,8 @@ class SpeechLifecycleTest {
 
     @Test fun overlayWaitsWhenAutoSendIsOffOrHoldingToTalk() {
         listOf(
-            SpeechSettings(autoSendSilenceMs = 0) to false,
-            SpeechSettings() to true,
+            SpeechSettings(asr = AsrProvider.QWEN_REALTIME, autoSendSilenceMs = 0) to false,
+            SpeechSettings(asr = AsrProvider.QWEN_REALTIME) to true,
         ).forEach { (settings, hold) ->
             val overlay = createController(automaticEndpoint = true)
             try {
@@ -231,7 +231,7 @@ class SpeechLifecycleTest {
         ).forEach { (refiner, expected) ->
             val overlay = createController(automaticEndpoint = true, refiner = refiner)
             try {
-                val session = start(overlay, SpeechSettings(refineTranscript = true))
+                val session = start(overlay, SpeechSettings(asr = AsrProvider.QWEN_REALTIME, refineTranscript = true))
                 session.serverEndpoint("用配森写脚本")
                 val deadline = System.nanoTime() + 3_000_000_000
                 while (results.isEmpty() && System.nanoTime() < deadline) {
@@ -282,6 +282,106 @@ class SpeechLifecycleTest {
             assertEquals(1, holdResults.size)
         } finally {
             dictation.cancel()
+        }
+    }
+
+    @Test fun systemRecognitionSucceedsWithoutCloudCredentials() {
+        var finishCallback: (() -> Unit)? = null
+        val transcript = CompletableDeferred<String>()
+        val sysController = SpeechInputController(
+            context = RuntimeEnvironment.getApplication(),
+            scope = scope,
+            recognizeSystem = { _, _, _, _, registerFinish, onReady, onLevel, onPreview ->
+                registerFinish { finishCallback = { transcript.complete("系统内置语音识别") } }
+                onReady()
+                onLevel(0.6f)
+                onPreview("系统内置语音")
+                transcript.await()
+            },
+            hasProviderDeepSeekKey = { false },
+            onResult = results::add,
+        )
+        try {
+            sysController.start(SpeechSettings(asr = AsrProvider.SYSTEM), SpeechCredentials())
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(EtaSpeechPhase.LISTENING, sysController.state.value.phase)
+            assertEquals("系统内置语音", sysController.state.value.preview)
+            sysController.finish()
+            finishCallback?.invoke()
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(listOf("系统内置语音识别"), results)
+            assertFalse(sysController.state.value.active)
+        } finally {
+            sysController.cancel()
+        }
+    }
+
+    @Test fun systemRecognitionUnavailableFallsBackToConfiguredCloudAsr() {
+        var pending: FakeStreamSession? = null
+        var fallbackAsr: AsrProvider? = null
+        val sysController = SpeechInputController(
+            context = RuntimeEnvironment.getApplication(),
+            scope = scope,
+            createRecorder = { FakeStreamSession().also { pending = it; sessions += it } },
+            recognizeSystem = { _, _, _, _, _, _, _, _ ->
+                throw SystemSpeechUnavailableException(
+                    io.github.mangi.eta.agent.voice.audio.SpeechFailure(
+                        io.github.mangi.eta.agent.voice.audio.SpeechErrorCode.CONFIGURATION,
+                        "系统不可用",
+                    ),
+                )
+            },
+            recognizeStream = { cfg, _, _, onReady, onPreview, onEndpoint, endpointSilenceMs ->
+                fallbackAsr = cfg.asr
+                val session = checkNotNull(pending)
+                pending = null
+                session.attach(onReady, onPreview, onEndpoint, endpointSilenceMs)
+                session.awaitTranscript()
+            },
+            hasProviderDeepSeekKey = { false },
+            onResult = results::add,
+        )
+        try {
+            sysController.start(
+                settings = SpeechSettings(asr = AsrProvider.SYSTEM),
+                credentials = SpeechCredentials(qwenAsr = "cloud-key"),
+            )
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(AsrProvider.QWEN_REALTIME, fallbackAsr)
+            assertEquals(EtaSpeechPhase.LISTENING, sysController.state.value.phase)
+            sysController.finish()
+            sessions.last().complete("云端回退识别成功")
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(listOf("云端回退识别成功"), results)
+        } finally {
+            sysController.cancel()
+        }
+    }
+
+    @Test fun systemRecognitionUnavailableWithoutCloudCredentialsShowsConfigureError() {
+        val sysController = SpeechInputController(
+            context = RuntimeEnvironment.getApplication(),
+            scope = scope,
+            recognizeSystem = { _, _, _, _, _, _, _, _ ->
+                throw SystemSpeechUnavailableException(
+                    io.github.mangi.eta.agent.voice.audio.SpeechFailure(
+                        io.github.mangi.eta.agent.voice.audio.SpeechErrorCode.CONFIGURATION,
+                        "系统不可用",
+                    ),
+                )
+            },
+            hasProviderDeepSeekKey = { false },
+            onResult = results::add,
+        )
+        try {
+            sysController.start(SpeechSettings(asr = AsrProvider.SYSTEM), SpeechCredentials())
+            shadowOf(Looper.getMainLooper()).idle()
+            assertFalse(sysController.state.value.active)
+            assertEquals("系统不可用", sysController.state.value.error)
+            assertTrue(sysController.state.value.configureAvailable)
+            assertTrue(results.isEmpty())
+        } finally {
+            sysController.cancel()
         }
     }
 

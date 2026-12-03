@@ -1646,4 +1646,26 @@
     <string name="floating_capsule_debug_pip_takeover">Preview: Chat PiP (User Takeover)</string>
     <string name="floating_capsule_debug_pip_hint">Return to chat screen to inspect the live PiP window</string>
     <string name="floating_capsule_debug_clear">Clear All Demo States</string>
+  <string name="speech_asr_system">System Built-in (Free)</string>
+  <string name="speech_asr_note_system">Uses built-in on-device/system speech recognition with no API key required and live partial text. Automatically falls back to a configured cloud ASR if unavailable.</string>
+  <string name="speech_system_status_group">System recognition status</string>
+  <string name="speech_system_service_title">Device recognition capability</string>
+  <string name="speech_system_status_on_device">Ready · On-device offline recognition available</string>
+  <string name="speech_system_status_online_service">Ready · %1$d system recognition service(s) detected</string>
+  <string name="speech_system_status_unavailable">No system speech recognition service detected on this device</string>
+  <string name="speech_system_fallback_title">Cloud fallback</string>
+  <string name="speech_system_fallback_ready">Ready · Falls back to %1$s</string>
+  <string name="speech_system_fallback_none">Not configured (optional: set any cloud ASR key above as backup)</string>
+  <string name="speech_system_connection_note">Works out of the box with no API key. Optionally enter a BCP-47 language tag below (e.g. zh-CN or en-US).</string>
+  <string name="speech_debug_preview_group">State Preview (Debug)</string>
+  <string name="speech_debug_preview_state">Simulate system ASR state</string>
+  <string name="speech_debug_preview_real">Actual device capability</string>
+  <string name="speech_debug_preview_on_device">On-device available (no key)</string>
+  <string name="speech_debug_preview_fallback_cloud">System unavailable · Cloud fallback</string>
+  <string name="speech_debug_preview_unavailable">System unavailable · No fallback</string>
+  <string name="voice_i18n_system_asr_audio_error">System microphone recording failed. Please try again.</string>
+  <string name="voice_i18n_system_asr_busy">System speech recognizer is busy. Please try again shortly.</string>
+  <string name="voice_i18n_system_asr_unavailable">Built-in system speech recognition is unavailable on this device. Configure a cloud ASR in Speech Settings.</string>
+  <string name="voice_i18n_system_asr_no_response">System speech recognition did not respond. Retry or switch to a cloud service in Speech Settings.</string>
+  <string name="voice_i18n_system_asr_fallback_cloud">System speech unavailable; switched to cloud ASR</string>
 </resources>

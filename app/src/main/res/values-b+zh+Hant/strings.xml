@@ -1524,4 +1524,26 @@
     <string name="floating_capsule_debug_pip_takeover">預覽：聊天頁畫中畫（人工接管態）</string>
     <string name="floating_capsule_debug_pip_hint">觸發後返回對話頁即可檢視即時畫中畫小窗</string>
     <string name="floating_capsule_debug_clear">清除所有演示狀態</string>
+  <string name="speech_asr_system">系統內建（免費）</string>
+  <string name="speech_asr_note_system">免填 Key 優先使用手機內建語音識別（本機離線優先），即時顯示文字；若裝置無系統識別服務，將自動回退至已設定的雲端識別。</string>
+  <string name="speech_system_status_group">系統識別狀態</string>
+  <string name="speech_system_service_title">本機與系統識別能力</string>
+  <string name="speech_system_status_on_device">已就緒 · 支援本機離線識別</string>
+  <string name="speech_system_status_online_service">已就緒 · 偵測到 %1$d 個系統識別服務</string>
+  <string name="speech_system_status_unavailable">目前裝置未偵測到可用的系統識別服務</string>
+  <string name="speech_system_fallback_title">雲端自動回退</string>
+  <string name="speech_system_fallback_ready">已就緒 · 回退至 %1$s</string>
+  <string name="speech_system_fallback_none">未設定（可先在上方切換任意雲端服務填寫 Key 作為備用）</string>
+  <string name="speech_system_connection_note">無需填寫 API Key 即可直接使用。若需指定識別語言，可在下方輸入如 zh-TW 或 en-US。</string>
+  <string name="speech_debug_preview_group">狀態效果預覽（Debug）</string>
+  <string name="speech_debug_preview_state">模擬系統識別狀態</string>
+  <string name="speech_debug_preview_real">真實裝置偵測結果</string>
+  <string name="speech_debug_preview_on_device">本機離線可用（免 Key）</string>
+  <string name="speech_debug_preview_fallback_cloud">系統不可用 · 自動回退雲端</string>
+  <string name="speech_debug_preview_unavailable">系統不可用 · 無雲端備用</string>
+  <string name="voice_i18n_system_asr_audio_error">系統麥克風錄音失敗，請重試</string>
+  <string name="voice_i18n_system_asr_busy">系統語音識別忙碌中，請稍後重試</string>
+  <string name="voice_i18n_system_asr_unavailable">目前裝置的系統內建語音識別不可用，請在語音設定中設定雲端識別服務</string>
+  <string name="voice_i18n_system_asr_no_response">系統語音識別服務未回應，請重試或在語音設定中切換雲端服務</string>
+  <string name="voice_i18n_system_asr_fallback_cloud">系統識別不可用，已切換雲端識別</string>
 </resources>
