@@ -42,6 +42,11 @@ internal fun SpeechSettingsScreen(onBack: () -> Unit, onNavigate: (AppRoute) -> 
                     summary = current.tts.label(),
                     onClick = { onNavigate(AppRoute.SpeechSynthesis) },
                 )
+                ArrowPreference(
+                    title = stringResource(R.string.route_voice_packs),
+                    summary = "下载与管理本机离线识别、朗读模型",
+                    onClick = { onNavigate(AppRoute.VoicePacks) },
+                )
             }
         }
         item(key = "assistant") {

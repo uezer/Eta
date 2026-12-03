@@ -124,6 +124,12 @@ sealed interface AppRoute : NavKey {
     data object SpeechOss : AppRoute
 
     @Serializable
+    data object VoicePacks : AppRoute
+
+    @Serializable
+    data object VoiceCall : AppRoute
+
+    @Serializable
     data object DataBackup : AppRoute
 
     @Serializable
