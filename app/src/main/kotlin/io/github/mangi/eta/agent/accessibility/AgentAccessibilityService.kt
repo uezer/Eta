@@ -100,6 +100,9 @@ class AgentAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (event != null && io.github.mangi.eta.agent.teach.TeachSessionManager.isRecording()) {
+            io.github.mangi.eta.agent.teach.TeachSessionManager.onAccessibilityEvent(event, packageName)
+        }
         when (event?.eventType) {
             AccessibilityEvent.TYPE_WINDOWS_CHANGED,
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
