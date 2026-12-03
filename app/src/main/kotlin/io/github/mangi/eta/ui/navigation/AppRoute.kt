@@ -40,6 +40,8 @@ sealed interface AppRoute : NavKey {
     data class ScheduledTaskEditor(
         val taskId: String? = null,
         val presetId: String? = null,
+        val copyFromTaskId: String? = null,
+        val debugDemoMultiTime: Boolean = false,
     ) : AppRoute
 
     @Serializable

@@ -274,4 +274,19 @@
     <string name="scheduled_preset_weekly_review_subtitle">Sunday evening summary of weekly app time, storage usage, and memory cleanup</string>
     <string name="scheduled_preset_weekly_review_name">Weekly phone review</string>
     <string name="scheduled_preset_weekly_review_prompt">Create a lightweight weekly review for me:\n1. Summarize this week\'s app usage changes and top time-consuming apps.\n2. Check device storage space and notable large files or unusual usage (if permissions allow).\n3. Suggest 3 concrete, actionable improvements for next week.\nStick strictly to observed facts without speculation.</string>
+  <string name="scheduled_copy_plan_title">Copy as new plan</string>
+  <string name="scheduled_copy_name_suffix"> (Copy)</string>
+  <string name="scheduled_editor_multi_times_title">Times of day (multiple allowed)</string>
+  <string name="scheduled_editor_add_time">Add time</string>
+  <string name="scheduled_editor_remove_time">Remove time</string>
+  <string name="scheduled_editor_keep_one_time">Keep at least one time</string>
+  <string name="scheduled_editor_enable_after_save">Enable immediately</string>
+  <string name="scheduled_editor_enable_after_save_summary">Copied plans start paused until you turn them on</string>
+  <string name="scheduled_upcoming_preview_title">Next 3 runs preview</string>
+  <string name="scheduled_demo_multi_time_name">Multi-time Daily Check-in (Demo)</string>
+  <string name="scheduled_demo_multi_time_prompt">Summarize today\'s agenda and key reminders.</string>
+  <string name="scheduled_debug_preview_title">State Preview (Debug)</string>
+  <string name="scheduled_debug_preview_multi_time">Preview: Multi-time + Next 3 runs</string>
+  <string name="scheduled_debug_preview_multi_time_summary">Open editor with 08:30 / 12:30 / 21:00 slots</string>
+  <string name="scheduled_debug_preview_copy">Preview: Copy first plan</string>
 </resources>

@@ -266,4 +266,19 @@
     <string name="scheduled_preset_weekly_review_subtitle">週日晚間總結本週應用程式時長、儲存空間與記憶整理</string>
     <string name="scheduled_preset_weekly_review_name">每週手機回顧</string>
     <string name="scheduled_preset_weekly_review_prompt">幫我做一次輕量級的本週回顧：\n1. 彙整本週的應用程式使用時長變化與主要耗時應用；\n2. 檢查裝置儲存空間和明顯的大檔案/異常佔用（如目前權限允許）；\n3. 總結 3 條具體、不空泛的下週最佳化建議。\n客觀陳述觀察到的事實，不要過度臆測。</string>
+  <string name="scheduled_copy_plan_title">複製為新計畫</string>
+  <string name="scheduled_copy_name_suffix">（副本）</string>
+  <string name="scheduled_editor_multi_times_title">執行時刻（可新增多個）</string>
+  <string name="scheduled_editor_add_time">新增時間</string>
+  <string name="scheduled_editor_remove_time">移除時間</string>
+  <string name="scheduled_editor_keep_one_time">至少保留一個執行時間</string>
+  <string name="scheduled_editor_enable_after_save">儲存後立即啟用</string>
+  <string name="scheduled_editor_enable_after_save_summary">複製的新計畫預設停用，可確認無誤後再開啟</string>
+  <string name="scheduled_upcoming_preview_title">接下來 3 次執行預覽</string>
+  <string name="scheduled_demo_multi_time_name">每日三餐提醒（示範）</string>
+  <string name="scheduled_demo_multi_time_prompt">整理今日日程待辦與重要提醒並發送簡報。</string>
+  <string name="scheduled_debug_preview_title">狀態效果預覽（Debug）</string>
+  <string name="scheduled_debug_preview_multi_time">預覽：單計畫多時間點 + 下 3 次執行</string>
+  <string name="scheduled_debug_preview_multi_time_summary">開啟預設 08:30 / 12:30 / 21:00 的多時間點編輯頁</string>
+  <string name="scheduled_debug_preview_copy">預覽：複製首條計畫為新計畫</string>
 </resources>

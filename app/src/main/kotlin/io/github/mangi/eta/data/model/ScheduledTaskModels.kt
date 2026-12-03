@@ -78,6 +78,11 @@ data class ScheduledTaskSchedule(
     val hour: Int = 9,
     /** 本地分钟（0..59），用于 DAILY / WEEKDAYS / WEEKLY。 */
     val minute: Int = 0,
+    /**
+     * 单计划当天多时间点（`HH:mm` 升序去重，如 `["09:00", "21:00"]`），用于 DAILY / WEEKDAYS / WEEKLY。
+     * 为空时兼容回退到单一的 [hour]:[minute]。
+     */
+    val dailyTimes: List<String> = emptyList(),
     /** ISO-8601 星期集合（1=周一 .. 7=周日），用于 WEEKLY。 */
     val daysOfWeek: Set<Int> = setOf(1, 2, 3, 4, 5),
     /** 固定间隔分钟数（最少 5 分钟），用于 INTERVAL。 */

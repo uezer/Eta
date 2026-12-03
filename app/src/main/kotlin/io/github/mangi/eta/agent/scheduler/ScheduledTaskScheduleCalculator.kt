@@ -10,6 +10,7 @@ import io.github.mangi.eta.data.model.ScheduledTaskTriggerKind
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -79,23 +80,18 @@ internal object ScheduledTaskScheduleCalculator {
                 target.takeIf { it > afterMs }
             }
             ScheduledTaskTriggerKind.DAILY -> {
-                val hour = schedule.hour.coerceIn(0, 23)
-                val minute = schedule.minute.coerceIn(0, 59)
-                findNextCalendarOccurrence(afterMs, zone, quietHours) { date ->
-                    date.withHour(hour).withMinute(minute).withSecond(0).withNano(0)
-                }
+                val slots = resolvedTimeSlots(schedule)
+                findNextMultiSlotOccurrence(afterMs, zone, slots, null, quietHours)
             }
             ScheduledTaskTriggerKind.WEEKDAYS -> {
-                val hour = schedule.hour.coerceIn(0, 23)
-                val minute = schedule.minute.coerceIn(0, 59)
+                val slots = resolvedTimeSlots(schedule)
                 val weekdays = setOf(1, 2, 3, 4, 5)
-                findNextWeeklyOccurrence(afterMs, zone, hour, minute, weekdays, quietHours)
+                findNextMultiSlotOccurrence(afterMs, zone, slots, weekdays, quietHours)
             }
             ScheduledTaskTriggerKind.WEEKLY -> {
-                val hour = schedule.hour.coerceIn(0, 23)
-                val minute = schedule.minute.coerceIn(0, 59)
+                val slots = resolvedTimeSlots(schedule)
                 val days = schedule.daysOfWeek.filter { it in 1..7 }.toSet().ifEmpty { setOf(1) }
-                findNextWeeklyOccurrence(afterMs, zone, hour, minute, days, quietHours)
+                findNextMultiSlotOccurrence(afterMs, zone, slots, days, quietHours)
             }
             ScheduledTaskTriggerKind.INTERVAL -> {
                 val intervalMinutes = schedule.intervalMinutes.coerceIn(MIN_INTERVAL_MINUTES, MAX_INTERVAL_MINUTES)
@@ -149,12 +145,18 @@ internal object ScheduledTaskScheduleCalculator {
             }
             ScheduledTaskTriggerKind.DAILY,
             ScheduledTaskTriggerKind.WEEKDAYS -> {
-                if (schedule.hour !in 0..23 || schedule.minute !in 0..59) {
-                    AppStrings.get(R.string.scheduled_error_time_out_of_range, "时间超出有效范围")
-                } else null
+                when {
+                    schedule.dailyTimes.isNotEmpty() && parseDailyTimesStrict(schedule.dailyTimes) == null ->
+                        AppStrings.get(R.string.scheduled_error_time_out_of_range, "时间超出有效范围")
+                    schedule.hour !in 0..23 || schedule.minute !in 0..59 ->
+                        AppStrings.get(R.string.scheduled_error_time_out_of_range, "时间超出有效范围")
+                    else -> null
+                }
             }
             ScheduledTaskTriggerKind.WEEKLY -> {
                 when {
+                    schedule.dailyTimes.isNotEmpty() && parseDailyTimesStrict(schedule.dailyTimes) == null ->
+                        AppStrings.get(R.string.scheduled_error_time_out_of_range, "时间超出有效范围")
                     schedule.hour !in 0..23 || schedule.minute !in 0..59 ->
                         AppStrings.get(R.string.scheduled_error_time_out_of_range, "时间超出有效范围")
                     schedule.daysOfWeek.none { it in 1..7 } ->
@@ -272,7 +274,9 @@ internal object ScheduledTaskScheduleCalculator {
         schedule: ScheduledTaskSchedule,
         defaultZone: ZoneId = ZoneId.systemDefault(),
     ): String {
-        val timeText = formatHourMinute(schedule.hour, schedule.minute)
+        val slots = resolvedTimeSlots(schedule)
+        val timeSeparator = AppStrings.get(R.string.scheduled_day_list_separator, "、")
+        val timeText = slots.joinToString(timeSeparator) { formatHourMinute(it.hour, it.minute) }
         return when (schedule.kind) {
             ScheduledTaskTriggerKind.ONCE -> {
                 val target = schedule.triggerAtEpochMs
@@ -413,39 +417,75 @@ internal object ScheduledTaskScheduleCalculator {
             zdt.format(HH_MM_FORMATTER),
         )
 
-    private fun findNextCalendarOccurrence(
-        afterMs: Long,
-        zone: ZoneId,
-        quietHours: ScheduledTaskQuietHours,
-        projector: (ZonedDateTime) -> ZonedDateTime,
-    ): Long? {
-        val base = Instant.ofEpochMilli(afterMs).atZone(zone)
-        for (offsetDays in 0..366) {
-            val candidate = projector(base.plusDays(offsetDays.toLong()))
-            val epochMs = candidate.toInstant().toEpochMilli()
-            if (epochMs > afterMs && !isInQuietHours(epochMs, quietHours, zone)) {
-                return epochMs
-            }
+    /** 归一化当天时间点列表（`HH:mm` 升序去重）；空或全部非法时返回 null。 */
+    fun parseDailyTimesStrict(entries: Iterable<String>): List<LocalTime>? {
+        val parsed = entries.map { raw ->
+            val trimmed = raw.trim()
+            if (trimmed.isEmpty()) return null
+            runCatching { LocalTime.parse(trimmed, HH_MM_FORMATTER) }.getOrNull() ?: return null
         }
-        return null
+        return parsed.distinct().sorted().takeIf { it.isNotEmpty() }
     }
 
-    private fun findNextWeeklyOccurrence(
+    fun resolvedTimeSlots(schedule: ScheduledTaskSchedule): List<LocalTime> {
+        val fromList = if (schedule.dailyTimes.isNotEmpty()) parseDailyTimesStrict(schedule.dailyTimes) else null
+        return fromList ?: listOf(LocalTime.of(schedule.hour.coerceIn(0, 23), schedule.minute.coerceIn(0, 59)))
+    }
+
+    fun normalizedDailyTimeStrings(times: Iterable<LocalTime>): List<String> =
+        times.distinct().sorted().map { it.format(HH_MM_FORMATTER) }
+
+    /** 对齐 Mika `upcoming(plan, nowMs, count)`：连续计算未来最多 [count] 次触发时间戳。 */
+    fun computeUpcomingRuns(
+        schedule: ScheduledTaskSchedule,
+        afterMs: Long,
+        quietHours: ScheduledTaskQuietHours = ScheduledTaskQuietHours(),
+        count: Int = 3,
+        defaultZone: ZoneId = ZoneId.systemDefault(),
+    ): List<Long> {
+        if (count <= 0) return emptyList()
+        val results = mutableListOf<Long>()
+        var cursor = afterMs
+        repeat(count) {
+            val next = computeNextRunAt(schedule, cursor, quietHours, defaultZone) ?: return results
+            results.add(next)
+            if (schedule.kind == ScheduledTaskTriggerKind.ONCE) return results
+            cursor = next
+        }
+        return results
+    }
+
+    /** 对齐 Mika `toCopyPlanDraft`：复制为新计划时，若一次性任务已过期则顺延 1 小时。 */
+    fun copyScheduleForDuplicate(
+        schedule: ScheduledTaskSchedule,
+        nowMs: Long,
+    ): ScheduledTaskSchedule {
+        if (schedule.kind != ScheduledTaskTriggerKind.ONCE) return schedule
+        val target = schedule.triggerAtEpochMs
+        return if (target == null || target <= nowMs) {
+            schedule.copy(triggerAtEpochMs = nowMs + 60 * 60_000L)
+        } else {
+            schedule
+        }
+    }
+
+    private fun findNextMultiSlotOccurrence(
         afterMs: Long,
         zone: ZoneId,
-        hour: Int,
-        minute: Int,
-        daysOfWeek: Set<Int>,
+        slots: List<LocalTime>,
+        daysOfWeek: Set<Int>?,
         quietHours: ScheduledTaskQuietHours,
     ): Long? {
         val base = Instant.ofEpochMilli(afterMs).atZone(zone)
         for (offsetDays in 0..366) {
             val day = base.plusDays(offsetDays.toLong())
-            if (day.dayOfWeek.value !in daysOfWeek) continue
-            val candidate = day.withHour(hour).withMinute(minute).withSecond(0).withNano(0)
-            val epochMs = candidate.toInstant().toEpochMilli()
-            if (epochMs > afterMs && !isInQuietHours(epochMs, quietHours, zone)) {
-                return epochMs
+            if (daysOfWeek != null && day.dayOfWeek.value !in daysOfWeek) continue
+            for (slot in slots) {
+                val candidate = day.withHour(slot.hour).withMinute(slot.minute).withSecond(0).withNano(0)
+                val epochMs = candidate.toInstant().toEpochMilli()
+                if (epochMs > afterMs && !isInQuietHours(epochMs, quietHours, zone)) {
+                    return epochMs
+                }
             }
         }
         return null

@@ -7,6 +7,10 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -74,7 +78,12 @@ import io.github.mangi.eta.ui.model.AgentModelPickerProjector
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Schedule
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.NumberPicker
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
@@ -87,12 +96,16 @@ import top.yukonga.miuix.kmp.icon.glass.Ok
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import java.time.LocalTime
 import java.util.UUID
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ScheduledTaskEditorScreen(
     taskId: String? = null,
     presetId: String? = null,
+    copyFromTaskId: String? = null,
+    debugDemoMultiTime: Boolean = false,
     onSaved: (String) -> Unit,
     onBack: () -> Unit,
 ) {
@@ -100,6 +113,7 @@ internal fun ScheduledTaskEditorScreen(
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val isEditing = !taskId.isNullOrBlank()
+    val isCopying = !isEditing && !copyFromTaskId.isNullOrBlank()
     val preset = remember(presetId) { ScheduledTaskPresets.find(presetId) }
 
     val providers by ProviderRepository.providersFlow().collectAsStateWithLifecycle(initialValue = emptyList())
@@ -107,15 +121,37 @@ internal fun ScheduledTaskEditorScreen(
     val primaryModelId by RuntimeConfigRepository.selectedModelIdFlow().collectAsStateWithLifecycle(initialValue = null)
 
     var loadedExisting by remember(taskId) { mutableStateOf<ScheduledTask?>(null) }
-    var initialized by remember(taskId, presetId) { mutableStateOf(false) }
+    var initialized by remember(taskId, presetId, copyFromTaskId, debugDemoMultiTime) { mutableStateOf(false) }
 
-    val presetDefaultName = preset?.let { stringResource(it.defaultNameRes) }.orEmpty()
-    val presetPrompt = preset?.let { stringResource(it.promptRes) }.orEmpty()
-    val nameState = remember(taskId, presetId) { TextFieldState(presetDefaultName) }
-    val promptState = remember(taskId, presetId) { TextFieldState(presetPrompt) }
+    val presetDefaultName = if (debugDemoMultiTime) {
+        stringResource(R.string.scheduled_demo_multi_time_name)
+    } else {
+        preset?.let { stringResource(it.defaultNameRes) }.orEmpty()
+    }
+    val presetPrompt = if (debugDemoMultiTime) {
+        stringResource(R.string.scheduled_demo_multi_time_prompt)
+    } else {
+        preset?.let { stringResource(it.promptRes) }.orEmpty()
+    }
+    val nameState = remember(taskId, presetId, copyFromTaskId, debugDemoMultiTime) { TextFieldState(presetDefaultName) }
+    val promptState = remember(taskId, presetId, copyFromTaskId, debugDemoMultiTime) { TextFieldState(presetPrompt) }
     var triggerKind by remember { mutableStateOf(preset?.schedule?.kind ?: ScheduledTaskTriggerKind.DAILY) }
     var hour by remember { mutableIntStateOf(preset?.schedule?.hour ?: 9) }
     var minute by remember { mutableIntStateOf(preset?.schedule?.minute ?: 0) }
+    var dailyTimes by remember {
+        mutableStateOf(
+            if (debugDemoMultiTime) {
+                listOf("08:30", "12:30", "21:00")
+            } else {
+                ScheduledTaskScheduleCalculator.normalizedDailyTimeStrings(
+                    ScheduledTaskScheduleCalculator.resolvedTimeSlots(
+                        preset?.schedule ?: ScheduledTaskSchedule(),
+                    ),
+                )
+            },
+        )
+    }
+    var enabledOnSave by remember { mutableStateOf(!isCopying) }
     var daysOfWeek by remember { mutableStateOf(preset?.schedule?.daysOfWeek ?: setOf(1, 2, 3, 4, 5)) }
     var intervalMinutes by remember { mutableIntStateOf(preset?.schedule?.intervalMinutes ?: 120) }
     var onceDelayMinutes by remember { mutableIntStateOf(60) }
@@ -139,44 +175,74 @@ internal fun ScheduledTaskEditorScreen(
         RuntimeConfigRepository.ensureDefaults(EtaApp.serviceInstance)
     }
 
-    LaunchedEffect(taskId) {
-        if (!taskId.isNullOrBlank()) {
-            val existing = withContext(Dispatchers.IO) {
-                ScheduledTaskRepository.getTask(taskId, context)
+    LaunchedEffect(taskId, copyFromTaskId) {
+        val sourceId = taskId?.takeIf { it.isNotBlank() } ?: copyFromTaskId?.takeIf { it.isNotBlank() }
+        if (sourceId != null) {
+            val source = withContext(Dispatchers.IO) {
+                ScheduledTaskRepository.getTask(sourceId, context)
             }
-            if (existing != null) {
-                loadedExisting = existing
-                nameState.setTextAndPlaceCursorAtEnd(existing.name)
-                promptState.setTextAndPlaceCursorAtEnd(existing.prompt)
-                triggerKind = existing.schedule.kind
-                hour = existing.schedule.hour
-                minute = existing.schedule.minute
-                daysOfWeek = existing.schedule.daysOfWeek
-                intervalMinutes = existing.schedule.intervalMinutes
-                existing.schedule.triggerAtEpochMs?.let { onceTriggerAtMs = it }
-                cronExpressionState.setTextAndPlaceCursorAtEnd(existing.schedule.cronExpression.ifBlank { "0 9 * * 1-5" })
-                deliveryMode = existing.deliveryMode
-                showRunningNotification = existing.showRunningNotification
-                sessionMode = existing.sessionMode
-                misfirePolicy = existing.misfirePolicy
-                quietHoursEnabled = existing.quietHours.enabled
-                selectedModelId = existing.modelId
-                selectedReasoningEffort = existing.reasoningEffort
-                capabilities = existing.capabilities
-                timeoutSeconds = existing.timeoutSeconds
+            if (source != null) {
+                if (!taskId.isNullOrBlank()) {
+                    loadedExisting = source
+                    enabledOnSave = source.enabled
+                    nameState.setTextAndPlaceCursorAtEnd(source.name)
+                } else {
+                    enabledOnSave = false
+                    val copySuffix = resources.getString(R.string.scheduled_copy_name_suffix)
+                    nameState.setTextAndPlaceCursorAtEnd(
+                        if (source.name.isBlank()) "" else "${source.name}$copySuffix",
+                    )
+                }
+                promptState.setTextAndPlaceCursorAtEnd(source.prompt)
+                val effectiveSchedule = if (taskId.isNullOrBlank()) {
+                    ScheduledTaskScheduleCalculator.copyScheduleForDuplicate(source.schedule, System.currentTimeMillis())
+                } else {
+                    source.schedule
+                }
+                triggerKind = effectiveSchedule.kind
+                hour = effectiveSchedule.hour
+                minute = effectiveSchedule.minute
+                dailyTimes = ScheduledTaskScheduleCalculator.normalizedDailyTimeStrings(
+                    ScheduledTaskScheduleCalculator.resolvedTimeSlots(effectiveSchedule),
+                )
+                daysOfWeek = effectiveSchedule.daysOfWeek
+                intervalMinutes = effectiveSchedule.intervalMinutes
+                effectiveSchedule.triggerAtEpochMs?.let { onceTriggerAtMs = it }
+                cronExpressionState.setTextAndPlaceCursorAtEnd(effectiveSchedule.cronExpression.ifBlank { "0 9 * * 1-5" })
+                deliveryMode = source.deliveryMode
+                showRunningNotification = source.showRunningNotification
+                sessionMode = source.sessionMode
+                misfirePolicy = source.misfirePolicy
+                quietHoursEnabled = source.quietHours.enabled
+                selectedModelId = source.modelId
+                selectedReasoningEffort = source.reasoningEffort
+                capabilities = source.capabilities
+                timeoutSeconds = source.timeoutSeconds
             }
         }
         initialized = true
     }
 
     val currentSchedule = remember(
-        triggerKind, hour, minute, daysOfWeek, intervalMinutes, onceTriggerAtMs, cronExpressionState.text
+        triggerKind, hour, minute, dailyTimes, daysOfWeek, intervalMinutes, onceTriggerAtMs, cronExpressionState.text
     ) {
+        val normalizedTimes = if (triggerKind in setOf(
+                ScheduledTaskTriggerKind.DAILY,
+                ScheduledTaskTriggerKind.WEEKDAYS,
+                ScheduledTaskTriggerKind.WEEKLY,
+            )
+        ) {
+            dailyTimes
+        } else {
+            emptyList()
+        }
+        val firstSlot = ScheduledTaskScheduleCalculator.parseDailyTimesStrict(normalizedTimes)?.firstOrNull()
         ScheduledTaskSchedule(
             kind = triggerKind,
             triggerAtEpochMs = if (triggerKind == ScheduledTaskTriggerKind.ONCE) onceTriggerAtMs else null,
-            hour = hour,
-            minute = minute,
+            hour = firstSlot?.hour ?: hour,
+            minute = firstSlot?.minute ?: minute,
+            dailyTimes = if (normalizedTimes.size > 1) normalizedTimes else emptyList(),
             daysOfWeek = daysOfWeek,
             intervalMinutes = intervalMinutes,
             cronExpression = cronExpressionState.text.toString().trim(),
@@ -186,17 +252,19 @@ internal fun ScheduledTaskEditorScreen(
     val previewNowMs = remember(currentSchedule, quietHoursEnabled) { System.currentTimeMillis() }
     val previewQuietHours = remember(quietHoursEnabled) { ScheduledTaskQuietHours(enabled = quietHoursEnabled) }
     val scheduleError = ScheduledTaskScheduleCalculator.validateSchedule(currentSchedule, previewNowMs)
-    val nextRunTimestamp = remember(currentSchedule, previewNowMs, previewQuietHours, scheduleError) {
+    val upcomingRuns = remember(currentSchedule, previewNowMs, previewQuietHours, scheduleError) {
         if (scheduleError != null) {
-            null
+            emptyList()
         } else {
-            ScheduledTaskScheduleCalculator.computeNextRunAt(
+            ScheduledTaskScheduleCalculator.computeUpcomingRuns(
                 schedule = currentSchedule,
                 afterMs = previewNowMs,
                 quietHours = previewQuietHours,
+                count = 3,
             )
         }
     }
+    val nextRunTimestamp = upcomingRuns.firstOrNull()
     val nextRunPreview = scheduleError
         ?: stringResource(
             R.string.scheduled_next_run_prefix,
@@ -260,7 +328,7 @@ internal fun ScheduledTaskEditorScreen(
                 )).copy(
                     name = nameState.text.toString().trim(),
                     prompt = promptState.text.toString().trim(),
-                    enabled = existing?.enabled ?: true,
+                    enabled = enabledOnSave,
                     schedule = finalSchedule,
                     misfirePolicy = misfirePolicy,
                     quietHours = ScheduledTaskQuietHours(enabled = quietHoursEnabled),
@@ -298,7 +366,11 @@ internal fun ScheduledTaskEditorScreen(
     }
 
     val pageTitle = stringResource(
-        if (isEditing) R.string.route_scheduled_task_edit else R.string.route_scheduled_task_new,
+        when {
+            isEditing -> R.string.route_scheduled_task_edit
+            isCopying -> R.string.scheduled_copy_plan_title
+            else -> R.string.route_scheduled_task_new
+        },
     )
 
     val triggerTabs = listOf(
@@ -340,6 +412,7 @@ internal fun ScheduledTaskEditorScreen(
     }
 
     var showTimePicker by remember { mutableStateOf(false) }
+    var editingTimeIndex by remember { mutableStateOf<Int?>(null) }
     var pickerDaysOfWeek by remember { mutableStateOf(daysOfWeek) }
     var pickerHour by remember { mutableIntStateOf(hour) }
     var pickerMinute by remember { mutableIntStateOf(minute) }
@@ -428,8 +501,23 @@ internal fun ScheduledTaskEditorScreen(
                     confirmText = stringResource(R.string.action_confirm),
                     onCancel = { showTimePicker = false },
                     onConfirm = {
-                        hour = pickerHour
-                        minute = pickerMinute
+                        val picked = LocalTime.of(pickerHour.coerceIn(0, 23), pickerMinute.coerceIn(0, 59))
+                        val currentSlots = ScheduledTaskScheduleCalculator.parseDailyTimesStrict(dailyTimes)
+                            ?.toMutableList()
+                            ?: mutableListOf(LocalTime.of(hour, minute))
+                        val idx = editingTimeIndex
+                        if (idx != null && idx in currentSlots.indices) {
+                            currentSlots[idx] = picked
+                        } else {
+                            currentSlots.add(picked)
+                        }
+                        val normalized = ScheduledTaskScheduleCalculator.normalizedDailyTimeStrings(currentSlots)
+                        dailyTimes = normalized
+                        val first = ScheduledTaskScheduleCalculator.parseDailyTimesStrict(normalized)?.firstOrNull()
+                        if (first != null) {
+                            hour = first.hour
+                            minute = first.minute
+                        }
                         if (triggerKind == ScheduledTaskTriggerKind.WEEKLY) {
                             daysOfWeek = pickerDaysOfWeek
                         }
@@ -515,29 +603,69 @@ internal fun ScheduledTaskEditorScreen(
             ) {
                 when (triggerKind) {
                     ScheduledTaskTriggerKind.DAILY,
-                    ScheduledTaskTriggerKind.WEEKDAYS -> {
-                        ArrowPreference(
-                            title = stringResource(R.string.scheduled_editor_trigger_time),
-                            summary = ScheduledTaskScheduleCalculator.formatHourMinute(hour, minute),
-                            onClick = {
-                                pickerHour = hour
-                                pickerMinute = minute
-                                showTimePicker = true
-                            },
-                        )
-                    }
+                    ScheduledTaskTriggerKind.WEEKDAYS,
                     ScheduledTaskTriggerKind.WEEKLY -> {
-                        val weekdaySummary = ScheduledTaskScheduleCalculator.describeSchedule(currentSchedule)
-                        ArrowPreference(
-                            title = stringResource(R.string.scheduled_editor_trigger_time),
-                            summary = weekdaySummary,
-                            onClick = {
-                                pickerHour = hour
-                                pickerMinute = minute
-                                pickerDaysOfWeek = daysOfWeek
-                                showTimePicker = true
-                            },
-                        )
+                        val timeSlots = ScheduledTaskScheduleCalculator.resolvedTimeSlots(currentSchedule)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.scheduled_editor_multi_times_title),
+                                style = MiuixTheme.textStyles.footnote1,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                            DailyTimeChipsRow(
+                                slots = timeSlots,
+                                onEdit = { idx ->
+                                    val slot = timeSlots.getOrNull(idx) ?: LocalTime.of(hour, minute)
+                                    editingTimeIndex = idx
+                                    pickerHour = slot.hour
+                                    pickerMinute = slot.minute
+                                    pickerDaysOfWeek = daysOfWeek
+                                    showTimePicker = true
+                                },
+                                onRemove = { idx ->
+                                    if (timeSlots.size <= 1) {
+                                        Toast.makeText(
+                                            context,
+                                            resources.getString(R.string.scheduled_editor_keep_one_time),
+                                            Toast.LENGTH_SHORT,
+                                        ).show()
+                                    } else {
+                                        val remaining = timeSlots.toMutableList().apply { removeAt(idx) }
+                                        dailyTimes = ScheduledTaskScheduleCalculator.normalizedDailyTimeStrings(remaining)
+                                        remaining.firstOrNull()?.let {
+                                            hour = it.hour
+                                            minute = it.minute
+                                        }
+                                    }
+                                },
+                                onAdd = {
+                                    val suggested = timeSlots.lastOrNull()?.plusHours(1) ?: LocalTime.of(9, 0)
+                                    editingTimeIndex = null
+                                    pickerHour = suggested.hour
+                                    pickerMinute = suggested.minute
+                                    pickerDaysOfWeek = daysOfWeek
+                                    showTimePicker = true
+                                },
+                            )
+                            if (triggerKind == ScheduledTaskTriggerKind.WEEKLY) {
+                                WeekdaySelectorRow(
+                                    selectedDays = daysOfWeek,
+                                    onToggleDay = { day ->
+                                        daysOfWeek = if (day in daysOfWeek && daysOfWeek.size > 1) {
+                                            daysOfWeek - day
+                                        } else {
+                                            daysOfWeek + day
+                                        }
+                                    },
+                                    horizontalPadding = 0.dp,
+                                )
+                            }
+                        }
                     }
                     ScheduledTaskTriggerKind.INTERVAL -> {
                         QuickOptionPillsRow(
@@ -728,6 +856,159 @@ internal fun ScheduledTaskEditorScreen(
                         backdrop = currentGlassOverlayBackdrop(),
                     )
                 }
+            }
+        }
+
+        if (isCopying) {
+            item(key = "copy_enabled_toggle") {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp)
+                        .padding(bottom = 12.dp),
+                ) {
+                    SwitchPreference(
+                        title = stringResource(R.string.scheduled_editor_enable_after_save),
+                        summary = stringResource(R.string.scheduled_editor_enable_after_save_summary),
+                        checked = enabledOnSave,
+                        onCheckedChange = { enabledOnSave = it },
+                    )
+                }
+            }
+        }
+
+        if (upcomingRuns.isNotEmpty()) {
+            item(key = "upcoming_preview") {
+                UpcomingRunsPreviewCard(
+                    upcomingRuns = upcomingRuns,
+                    nowMs = previewNowMs,
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DailyTimeChipsRow(
+    slots: List<LocalTime>,
+    onEdit: (Int) -> Unit,
+    onRemove: (Int) -> Unit,
+    onAdd: () -> Unit,
+) {
+    val pillBg = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.06f)
+    val ink = MiuixTheme.colorScheme.onSurface
+    val subtle = MiuixTheme.colorScheme.onSurfaceVariantSummary
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        slots.forEachIndexed { index, slot ->
+            Row(
+                modifier = Modifier
+                    .height(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(pillBg),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    modifier = Modifier
+                        .clickable(role = Role.Button) { onEdit(index) }
+                        .padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Schedule,
+                        contentDescription = null,
+                        tint = subtle,
+                        modifier = Modifier.size(15.dp),
+                    )
+                    Text(
+                        text = ScheduledTaskScheduleCalculator.formatHourMinute(slot.hour, slot.minute),
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = ink,
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .width(34.dp)
+                        .heightIn(min = 40.dp)
+                        .clickable(role = Role.Button) { onRemove(index) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = stringResource(R.string.scheduled_editor_remove_time),
+                        tint = subtle,
+                        modifier = Modifier.size(15.dp),
+                    )
+                }
+            }
+        }
+        Row(
+            modifier = Modifier
+                .height(40.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.12f))
+                .clickable(role = Role.Button, onClick = onAdd)
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Add,
+                contentDescription = null,
+                tint = MiuixTheme.colorScheme.primary,
+                modifier = Modifier.size(16.dp),
+            )
+            Text(
+                text = stringResource(R.string.scheduled_editor_add_time),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                color = MiuixTheme.colorScheme.primary,
+            )
+        }
+    }
+}
+
+@Composable
+private fun UpcomingRunsPreviewCard(
+    upcomingRuns: List<Long>,
+    nowMs: Long,
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp)
+            .padding(bottom = 16.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            val firstLabel = ScheduledTaskScheduleCalculator.formatNextRunLabel(upcomingRuns.first(), nowMs)
+            Text(
+                text = stringResource(R.string.scheduled_next_run_prefix, firstLabel),
+                style = MiuixTheme.textStyles.body2,
+                fontWeight = FontWeight.Medium,
+                color = MiuixTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = stringResource(R.string.scheduled_upcoming_preview_title),
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+            upcomingRuns.forEachIndexed { index, epochMs ->
+                Text(
+                    text = "${index + 1}  ${ScheduledTaskScheduleCalculator.formatNextRunLabel(epochMs, nowMs)}",
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
             }
         }
     }

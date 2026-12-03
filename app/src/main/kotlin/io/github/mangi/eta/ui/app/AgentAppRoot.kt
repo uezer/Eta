@@ -891,6 +891,8 @@ fun AgentAppRoot(
                         ScheduledTaskEditorScreen(
                             taskId = route.taskId,
                             presetId = route.presetId,
+                            copyFromTaskId = route.copyFromTaskId,
+                            debugDemoMultiTime = route.debugDemoMultiTime,
                             onSaved = { savedId ->
                                 if (route.taskId.isNullOrBlank()) {
                                     navigator.replace(AppRoute.ScheduledTaskDetail(savedId))

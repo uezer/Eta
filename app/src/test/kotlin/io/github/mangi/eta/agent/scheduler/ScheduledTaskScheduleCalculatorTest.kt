@@ -158,4 +158,42 @@ class ScheduledTaskScheduleCalculatorTest {
         assertFalse(resolved.deviceSensitiveActionTools)
         assertTrue(resolved.subagentTools)
     }
+
+    @Test
+    fun dailyMultiTimesComputesEarliestSlotAndUpcomingThreeRuns() {
+        val schedule = ScheduledTaskSchedule(
+            kind = ScheduledTaskTriggerKind.DAILY,
+            hour = 8,
+            minute = 30,
+            dailyTimes = listOf("21:00", "08:30", "12:30", "08:30"),
+        )
+        val after = zdt(2026, 11, 19, 10, 0)
+        val upcoming = ScheduledTaskScheduleCalculator.computeUpcomingRuns(
+            schedule = schedule,
+            afterMs = after,
+            count = 3,
+            defaultZone = shanghai,
+        )
+        assertEquals(
+            listOf(
+                zdt(2026, 11, 19, 12, 30),
+                zdt(2026, 11, 19, 21, 0),
+                zdt(2026, 11, 20, 8, 30),
+            ),
+            upcoming,
+        )
+        assertTrue(ScheduledTaskScheduleCalculator.describeSchedule(schedule, shanghai).contains("08:30"))
+        assertTrue(ScheduledTaskScheduleCalculator.describeSchedule(schedule, shanghai).contains("21:00"))
+    }
+
+    @Test
+    fun copyScheduleForDuplicateAdvancesExpiredOnceTime() {
+        val now = zdt(2026, 11, 19, 10, 0)
+        val expiredOnce = ScheduledTaskSchedule(
+            kind = ScheduledTaskTriggerKind.ONCE,
+            triggerAtEpochMs = zdt(2026, 11, 19, 9, 0),
+        )
+        val copied = ScheduledTaskScheduleCalculator.copyScheduleForDuplicate(expiredOnce, now)
+        assertEquals(now + 60 * 60_000L, copied.triggerAtEpochMs)
+    }
 }

@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import io.github.mangi.eta.BuildConfig
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.scheduler.ScheduledTaskHealthChecker
 import io.github.mangi.eta.agent.scheduler.ScheduledTaskHealthSnapshot
@@ -173,6 +174,31 @@ internal fun ScheduledTasksScreen(
                     onClick = { onNavigate(AppRoute.ScheduledTaskDetail(task.id)) },
                     onToggle = { checked -> onToggleEnabled(task, checked) },
                 )
+            }
+        }
+        if (BuildConfig.DEBUG) {
+            item(key = "debug_preview_a8") {
+                SmallTitle(text = stringResource(R.string.scheduled_debug_preview_title))
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp)
+                        .padding(bottom = 12.dp),
+                ) {
+                    ArrowPreference(
+                        title = stringResource(R.string.scheduled_debug_preview_multi_time),
+                        summary = stringResource(R.string.scheduled_debug_preview_multi_time_summary),
+                        onClick = { onNavigate(AppRoute.ScheduledTaskEditor(debugDemoMultiTime = true)) },
+                    )
+                    val firstTask = tasks.firstOrNull()
+                    if (firstTask != null) {
+                        ArrowPreference(
+                            title = stringResource(R.string.scheduled_debug_preview_copy),
+                            summary = firstTask.name,
+                            onClick = { onNavigate(AppRoute.ScheduledTaskEditor(copyFromTaskId = firstTask.id)) },
+                        )
+                    }
+                }
             }
         }
     }
