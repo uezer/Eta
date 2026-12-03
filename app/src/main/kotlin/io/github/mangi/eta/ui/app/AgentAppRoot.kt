@@ -92,6 +92,7 @@ import io.github.mangi.eta.ui.screens.settings.AssistantOverlaySettingsScreen
 import io.github.mangi.eta.ui.screens.knowledge.KnowledgeCatalogScreen
 import io.github.mangi.eta.ui.screens.checklists.SavedChecklistsScreen
 import io.github.mangi.eta.ui.screens.conversations.ConversationProjectsScreen
+import io.github.mangi.eta.ui.screens.personal.PersonalAgentScreen
 import io.github.mangi.eta.ui.screens.timeline.RunTimelineScreen
 import io.github.mangi.eta.ui.screens.workflow.WorkflowsScreen
 import io.github.mangi.eta.ui.screens.tasks.SavedTasksScreen
@@ -384,6 +385,7 @@ fun AgentAppRoot(
             onOpenTools = { pushRoute(AppRoute.Tools) },
             onOpenSkills = { pushRoute(AppRoute.Skills) },
             onOpenScheduledTasks = { pushRoute(AppRoute.ScheduledTasks) },
+            onOpenPersonalAgent = { pushRoute(AppRoute.PersonalAgent) },
             onOpenCharacters = { pushRoute(AppRoute.Characters) },
             onOpenPermissions = { pushRoute(AppRoute.Permissions) },
             onOpenSettings = { pushRoute(AppRoute.Settings) },
@@ -594,6 +596,16 @@ fun AgentAppRoot(
                     }
                     entry<AppRoute.RunTimeline>(swipeDismiss = activeSwipeDismiss) {
                         RunTimelineScreen(onBack = ::popRoute)
+                    }
+                    entry<AppRoute.PersonalAgent>(swipeDismiss = activeSwipeDismiss) {
+                        PersonalAgentScreen(
+                            onBack = ::popRoute,
+                            onOpenModelProviders = { pushRoute(AppRoute.ModelProviders) },
+                            onDelegateToMainChat = { goal ->
+                                navigator.popToHome()
+                                agentState.sendCurrentMessage(goal)
+                            },
+                        )
                     }
                     entry<AppRoute.ConversationProjects>(swipeDismiss = activeSwipeDismiss) {
                         ConversationProjectsScreen(

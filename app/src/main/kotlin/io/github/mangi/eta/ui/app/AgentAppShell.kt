@@ -110,6 +110,7 @@ internal fun AgentAppShell(
     onOpenTools: () -> Unit,
     onOpenSkills: () -> Unit,
     onOpenScheduledTasks: () -> Unit = {},
+    onOpenPersonalAgent: () -> Unit = {},
     onOpenCharacters: () -> Unit,
     onOpenPermissions: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -191,6 +192,7 @@ internal fun AgentAppShell(
                 onOpenTools = onOpenTools,
                 onOpenSkills = onOpenSkills,
                 onOpenScheduledTasks = onOpenScheduledTasks,
+            onOpenPersonalAgent = onOpenPersonalAgent,
                 onOpenCharacters = onOpenCharacters,
                 onOpenPermissions = onOpenPermissions,
                 activeModelLabel = homeModelPickerState?.selectedModel?.displayName,
@@ -477,6 +479,7 @@ private fun titleForRoute(route: AppRoute?): String = when (route) {
     is AppRoute.Workflows -> stringResource(R.string.route_workflows)
     is AppRoute.RunTimeline -> stringResource(R.string.route_run_timeline)
     is AppRoute.ConversationProjects -> stringResource(R.string.route_conversation_projects)
+    is AppRoute.PersonalAgent -> stringResource(R.string.route_personal_agent)
     is AppRoute.ActiveTasks -> stringResource(R.string.active_tasks_title)
     is AppRoute.Characters -> stringResource(R.string.conversation_dock_characters)
     is AppRoute.CharacterDetail -> stringResource(R.string.ui_misc_route_character_detail)

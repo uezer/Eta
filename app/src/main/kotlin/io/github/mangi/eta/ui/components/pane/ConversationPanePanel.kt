@@ -128,6 +128,7 @@ internal fun ConversationPanePanel(
     onOpenTools: () -> Unit,
     onOpenSkills: () -> Unit,
     onOpenScheduledTasks: () -> Unit = {},
+    onOpenPersonalAgent: () -> Unit = {},
     onOpenCharacters: () -> Unit,
     onOpenPermissions: () -> Unit,
     modifier: Modifier = Modifier,
@@ -197,6 +198,7 @@ internal fun ConversationPanePanel(
                                         onOpenTools = onOpenTools,
                                         onOpenSkills = onOpenSkills,
                                         onOpenScheduledTasks = onOpenScheduledTasks,
+                                        onOpenPersonalAgent = onOpenPersonalAgent,
                                     )
                                 }
                             }
@@ -292,10 +294,16 @@ private fun PaneWorkbenchSection(
     onOpenTools: () -> Unit,
     onOpenSkills: () -> Unit,
     onOpenScheduledTasks: () -> Unit = {},
+    onOpenPersonalAgent: () -> Unit = {},
 ) {
     val modelSummary = activeModelLabel?.takeIf { it.isNotBlank() }
         ?: stringResource(R.string.conversation_model_unconfigured)
     val entries = listOf(
+        WorkbenchEntry(
+            icon = MiuixIcons.Glass.Contacts,
+            title = stringResource(R.string.route_personal_agent),
+            onClick = onOpenPersonalAgent,
+        ),
         WorkbenchEntry(
             icon = MiuixIcons.Glass.Processor,
             title = stringResource(R.string.conversation_dock_models),
