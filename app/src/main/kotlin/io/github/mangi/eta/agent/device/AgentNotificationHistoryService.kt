@@ -1,6 +1,9 @@
 package io.github.mangi.eta.agent.device
 
+import android.app.KeyguardManager
 import android.app.Notification
+import io.github.mangi.eta.miniapp.MiniAppStoreRegistry
+import io.github.mangi.eta.proactive.ProactiveStoreRegistry
 import android.content.ComponentName
 import android.content.Context
 import android.service.notification.NotificationListenerService
@@ -12,6 +15,17 @@ class AgentNotificationHistoryService : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         record(sbn)
+        if (sbn.packageName != packageName && !sbn.isOngoing) {
+            val extras = sbn.notification.extras
+            val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+            val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
+            val km = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+            val locked = km?.isKeyguardLocked == true
+            runCatching {
+                ProactiveStoreRegistry.get(applicationContext).ingest(sbn.packageName, title, text, locked)
+                MiniAppStoreRegistry.get(applicationContext).ingestNotification(sbn.packageName, title, text)
+            }
+        }
     }
 
     override fun onListenerConnected() {
