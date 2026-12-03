@@ -208,6 +208,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
             ACTION_SHOW -> showEntry(
                 screenContextId = intent.getStringExtra(EXTRA_SCREEN_CONTEXT_ID),
                 inputMode = intent.getStringExtra(EXTRA_INPUT_MODE),
+                initialPrompt = intent.getStringExtra(EXTRA_INITIAL_PROMPT),
             )
             ACTION_HANDOFF_READY -> finishHandoff()
             else -> Unit
@@ -231,7 +232,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         super.onDestroy()
     }
 
-    private fun showEntry(screenContextId: String?, inputMode: String? = null) {
+    private fun showEntry(screenContextId: String?, inputMode: String? = null, initialPrompt: String? = null) {
         if (!Settings.canDrawOverlays(this)) {
             EtaAssistantScreenContexts.release(screenContextId)
             AndroidAgentLogger.warnThrottled("eta_assistant_overlay_permission_missing") {
@@ -269,6 +270,10 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         entryContentReady = false
         inputFocusRequestKey = -1
         inputText.clearText()
+        val prefill = initialPrompt?.trim().orEmpty()
+        if (prefill.isNotBlank()) {
+            inputText.edit { replace(0, length, prefill) }
+        }
         uiState = EtaVoiceUiState()
         hiddenForForegroundOperation = false
         handoffInProgress = false
@@ -932,6 +937,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         const val INPUT_MODE_VOICE = "voice"
         const val INPUT_MODE_TEXT = "text"
         const val INPUT_MODE_ASK_SCREEN = "ask_screen"
+        const val EXTRA_INITIAL_PROMPT = "io.github.mangi.eta.agent.voice.extra.INITIAL_PROMPT"
         private const val EXTRA_SCREEN_CONTEXT_ID = "assistant_screen_context_id"
         private const val ACTION_HANDOFF_READY = "io.github.mangi.eta.agent.voice.HANDOFF_READY"
         private const val HANDOFF_TIMEOUT_MS = 5_000L

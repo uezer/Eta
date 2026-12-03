@@ -1607,4 +1607,15 @@
   <string name="ask_screen_chip_summarize_article">總結這篇文章重點</string>
   <string name="ask_screen_chip_explain_terms">解釋專業術語</string>
   <string name="ask_screen_chip_extract_takeaways">提煉關鍵結論</string>
+  <string name="browser_kept_page_status">背景保活中：%1$s · %2$s</string>
+  <string name="browser_kept_page_close">關閉</string>
+  <string name="browser_current_page_fallback">目前網頁</string>
+  <string name="browser_ask_chip_summarize">總結本頁</string>
+  <string name="browser_ask_chip_keypoints">提煉重點</string>
+  <string name="browser_ask_this_page">問助手</string>
+  <string name="browser_keep_page_toggle">背景保活目前網頁</string>
+  <string name="browser_keep_page_short">保活</string>
+  <string name="browser_ask_prompt_summarize">請幫我總結這個網頁的核心內容</string>
+  <string name="browser_ask_prompt_keypoints">請幫我提煉這個網頁的關鍵重點與結論</string>
+  <string name="browser_ask_prompt_custom">關於這個網頁，我想問：</string>
 </resources>

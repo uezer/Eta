@@ -1729,4 +1729,15 @@
   <string name="ask_screen_chip_summarize_article">Summarize this article</string>
   <string name="ask_screen_chip_explain_terms">Explain key terms</string>
   <string name="ask_screen_chip_extract_takeaways">Extract core takeaways</string>
+  <string name="browser_kept_page_status">Kept alive: %1$s · %2$s</string>
+  <string name="browser_kept_page_close">Close</string>
+  <string name="browser_current_page_fallback">Current page</string>
+  <string name="browser_ask_chip_summarize">Summarize</string>
+  <string name="browser_ask_chip_keypoints">Key points</string>
+  <string name="browser_ask_this_page">Ask Eta</string>
+  <string name="browser_keep_page_toggle">Keep page alive in background</string>
+  <string name="browser_keep_page_short">Keep</string>
+  <string name="browser_ask_prompt_summarize">Please summarize the core content of this web page</string>
+  <string name="browser_ask_prompt_keypoints">Please extract the key facts and action items from this web page</string>
+  <string name="browser_ask_prompt_custom">About this web page: </string>
 </resources>

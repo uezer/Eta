@@ -1710,4 +1710,15 @@
   <string name="ask_screen_chip_summarize_article">总结这篇文章要点</string>
   <string name="ask_screen_chip_explain_terms">解释专业术语</string>
   <string name="ask_screen_chip_extract_takeaways">提炼关键结论</string>
+  <string name="browser_kept_page_status">后台保活中：%1$s · %2$s</string>
+  <string name="browser_kept_page_close">关闭</string>
+  <string name="browser_current_page_fallback">当前网页</string>
+  <string name="browser_ask_chip_summarize">总结本页</string>
+  <string name="browser_ask_chip_keypoints">提炼要点</string>
+  <string name="browser_ask_this_page">问助手</string>
+  <string name="browser_keep_page_toggle">后台保活当前网页</string>
+  <string name="browser_keep_page_short">保活</string>
+  <string name="browser_ask_prompt_summarize">请帮我总结这个网页的核心内容</string>
+  <string name="browser_ask_prompt_keypoints">请帮我提炼这个网页的关键要点与结论</string>
+  <string name="browser_ask_prompt_custom">关于这个网页，我想问：</string>
 </resources>

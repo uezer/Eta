@@ -32,6 +32,9 @@ import androidx.core.net.toUri
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.browser.AgentBrowserSession
 import io.github.mangi.eta.agent.browser.BrowserSessionRegistry
+import io.github.mangi.eta.agent.voice.EtaAssistantOverlayService
+import androidx.compose.runtime.mutableIntStateOf
+import kotlinx.coroutines.delay
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.core.safeLogType
 import io.github.mangi.eta.ui.components.DialogActions
@@ -60,6 +63,46 @@ internal fun AgentBrowserScreen(
     var addressFocused by remember(session) { mutableStateOf(false) }
     var actionPending by remember(session) { mutableStateOf(false) }
     var showClearDataDialog by remember { mutableStateOf(false) }
+    var keepAliveActive by remember(session) { mutableStateOf(false) }
+    var keepAliveRemainingSec by remember(session) { mutableIntStateOf(BrowserPagePromptBuilder.DEFAULT_KEEP_ALIVE_SECONDS) }
+    val askablePage = BrowserPagePromptBuilder.isAskableUrl(snapshot.url)
+    val summarizePrompt = stringResource(R.string.browser_ask_prompt_summarize)
+    val keyPointsPrompt = stringResource(R.string.browser_ask_prompt_keypoints)
+    val customPrompt = stringResource(R.string.browser_ask_prompt_custom)
+
+    LaunchedEffect(snapshot.lastAgentRunId, askablePage) {
+        if (!snapshot.lastAgentRunId.isNullOrBlank() && askablePage && !keepAliveActive) {
+            keepAliveActive = true
+            keepAliveRemainingSec = BrowserPagePromptBuilder.DEFAULT_KEEP_ALIVE_SECONDS
+        }
+    }
+    LaunchedEffect(keepAliveActive) {
+        if (!keepAliveActive) return@LaunchedEffect
+        while (keepAliveActive && keepAliveRemainingSec > 0) {
+            delay(1_000L)
+            keepAliveRemainingSec -= 1
+        }
+        if (keepAliveRemainingSec <= 0) {
+            keepAliveActive = false
+        }
+    }
+
+    fun launchAskPage(instruction: String) {
+        if (!askablePage) return
+        val prompt = BrowserPagePromptBuilder.buildPageAskPrompt(
+            title = snapshot.title,
+            url = snapshot.url,
+            instruction = instruction,
+        )
+        runCatching {
+            val intent = Intent(context, EtaAssistantOverlayService::class.java).apply {
+                action = EtaAssistantOverlayService.ACTION_SHOW
+                putExtra(EtaAssistantOverlayService.EXTRA_INPUT_MODE, EtaAssistantOverlayService.INPUT_MODE_TEXT)
+                putExtra(EtaAssistantOverlayService.EXTRA_INITIAL_PROMPT, prompt)
+            }
+            context.startService(intent)
+        }
+    }
 
     // 编辑期间不覆盖用户输入；非编辑态仅显示域名，进入编辑时还原完整地址。
     LaunchedEffect(address, addressFocused) {
@@ -150,7 +193,31 @@ internal fun AgentBrowserScreen(
             },
             onClearData = { showClearDataDialog = true },
         )
+        BrowserKeptPageBar(
+            visible = keepAliveActive && askablePage,
+            hostLabel = snapshot.host.ifBlank { snapshot.title },
+            remainingSeconds = keepAliveRemainingSec,
+            onCloseKept = {
+                keepAliveActive = false
+                launchBrowserAction { session.resetFromUser() }
+            },
+        )
         BrowserWebViewHost(session = session, modifier = Modifier.weight(1f))
+        BrowserPageAskBar(
+            visible = askablePage,
+            keptActive = keepAliveActive,
+            onToggleKeepAlive = {
+                if (keepAliveActive) {
+                    keepAliveActive = false
+                } else {
+                    keepAliveRemainingSec = BrowserPagePromptBuilder.DEFAULT_KEEP_ALIVE_SECONDS
+                    keepAliveActive = true
+                }
+            },
+            onAskSummarize = { launchAskPage(summarizePrompt) },
+            onAskKeyPoints = { launchAskPage(keyPointsPrompt) },
+            onAskCustom = { launchAskPage(customPrompt) },
+        )
     }
 
     GlassDialog(
