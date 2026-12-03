@@ -1618,4 +1618,18 @@
   <string name="browser_ask_prompt_summarize">請幫我總結這個網頁的核心內容</string>
   <string name="browser_ask_prompt_keypoints">請幫我提煉這個網頁的關鍵重點與結論</string>
   <string name="browser_ask_prompt_custom">關於這個網頁，我想問：</string>
+    <string name="route_knowledge_catalog">應用與網站知識庫</string>
+    <string name="knowledge_settings_summary">內建 49 個 App 與 29 個網站操作指南，按需動態注入</string>
+    <string name="knowledge_summary_line">已收錄 %1$d 個 App · %2$d 個網站</string>
+    <string name="knowledge_on_demand_hint">執行任務時僅依前景應用、網域或關鍵字按需注入相關指南，不佔用額外系統提示詞。</string>
+    <string name="knowledge_filter_all">全部 (%1$d)</string>
+    <string name="knowledge_filter_apps">App (%1$d)</string>
+    <string name="knowledge_filter_sites">網站 (%1$d)</string>
+    <string name="knowledge_match_preview_title">按需匹配預覽</string>
+    <string name="knowledge_match_preview_placeholder">輸入一句任務測試命中結果</string>
+    <string name="knowledge_match_preview_empty">未命中任何內建或學習知識</string>
+    <string name="knowledge_match_preview_hits">命中：%1$s</string>
+    <string name="knowledge_search_placeholder">搜尋 App 名稱、套件名或網站網域</string>
+    <string name="knowledge_entries_section">知識條目 (%1$d)</string>
+    <string name="knowledge_user_note_label">個人補充筆記（附加到指南尾端）</string>
 </resources>

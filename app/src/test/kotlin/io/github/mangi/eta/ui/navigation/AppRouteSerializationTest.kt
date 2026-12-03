@@ -40,6 +40,7 @@ class AppRouteSerializationTest {
             AppRoute.ConversationTitleSettings,
             AppRoute.AssistantOverlaySettings,
             AppRoute.TokenUsage,
+            AppRoute.KnowledgeCatalog,
             AppRoute.Characters,
             AppRoute.CharacterDetail("character"),
             AppRoute.CharacterEditor(),

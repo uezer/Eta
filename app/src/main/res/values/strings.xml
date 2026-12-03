@@ -1740,4 +1740,18 @@
   <string name="browser_ask_prompt_summarize">Please summarize the core content of this web page</string>
   <string name="browser_ask_prompt_keypoints">Please extract the key facts and action items from this web page</string>
   <string name="browser_ask_prompt_custom">About this web page: </string>
+    <string name="route_knowledge_catalog">App &amp; Site Knowledge</string>
+    <string name="knowledge_settings_summary">49 apps &amp; 29 websites built in, injected on demand</string>
+    <string name="knowledge_summary_line">%1$d Apps · %2$d Websites indexed</string>
+    <string name="knowledge_on_demand_hint">Guides are injected on demand based on foreground app, domain, or task keywords.</string>
+    <string name="knowledge_filter_all">All (%1$d)</string>
+    <string name="knowledge_filter_apps">Apps (%1$d)</string>
+    <string name="knowledge_filter_sites">Sites (%1$d)</string>
+    <string name="knowledge_match_preview_title">On-Demand Match Preview</string>
+    <string name="knowledge_match_preview_placeholder">Type a prompt to preview matched guides</string>
+    <string name="knowledge_match_preview_empty">No matching guides</string>
+    <string name="knowledge_match_preview_hits">Matched: %1$s</string>
+    <string name="knowledge_search_placeholder">Search app name, package, or domain</string>
+    <string name="knowledge_entries_section">Guides (%1$d)</string>
+    <string name="knowledge_user_note_label">Personal notes (appended to guide)</string>
 </resources>

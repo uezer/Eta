@@ -481,7 +481,17 @@ internal class AgentRuntimeRunExecutor(
                 capabilitiesProvider = { AgentToolCapabilities.capture(appContext) },
                 prompt = request.prompt,
                 assistantScreenContext = request.assistantScreenContext,
-                extraSystemContext = scheduledRunContext?.buildSystemGuidance().orEmpty(),
+                extraSystemContext = listOfNotNull(
+                    scheduledRunContext?.buildSystemGuidance()?.takeIf { it.isNotBlank() },
+                    io.github.mangi.eta.agent.knowledge.AppKnowledgeStore.getInstance(appContext)
+                        .buildContextualGuidance(
+                            userPrompt = request.prompt,
+                            foregroundPackage = Regex("""packageName["=: ]+([a-zA-Z0-9_.]+)""")
+                                .find(request.assistantScreenContext.orEmpty())
+                                ?.groupValues?.getOrNull(1),
+                        )
+                        .takeIf { it.isNotBlank() },
+                ).joinToString("\n\n"),
                 toolFilter = scheduledToolFilter,
                 toolExecutor = runToolExecutor,
                 images = request.images,

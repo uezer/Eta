@@ -1721,4 +1721,18 @@
   <string name="browser_ask_prompt_summarize">请帮我总结这个网页的核心内容</string>
   <string name="browser_ask_prompt_keypoints">请帮我提炼这个网页的关键要点与结论</string>
   <string name="browser_ask_prompt_custom">关于这个网页，我想问：</string>
+    <string name="route_knowledge_catalog">应用与网站知识库</string>
+    <string name="knowledge_settings_summary">内置 49 个 App 与 29 个网站操作指南，按需动态注入</string>
+    <string name="knowledge_summary_line">已收录 %1$d 个 App · %2$d 个网站</string>
+    <string name="knowledge_on_demand_hint">执行任务时仅按前台应用、域名或关键词按需注入相关指南，不占用额外系统提示词。</string>
+    <string name="knowledge_filter_all">全部 (%1$d)</string>
+    <string name="knowledge_filter_apps">App (%1$d)</string>
+    <string name="knowledge_filter_sites">网站 (%1$d)</string>
+    <string name="knowledge_match_preview_title">按需匹配预览</string>
+    <string name="knowledge_match_preview_placeholder">输入一句任务（如：去小红书找咖啡馆）测试命中</string>
+    <string name="knowledge_match_preview_empty">未命中任何内置或学习知识</string>
+    <string name="knowledge_match_preview_hits">命中：%1$s</string>
+    <string name="knowledge_search_placeholder">搜索 App 名称、包名或网站域名</string>
+    <string name="knowledge_entries_section">知识条目 (%1$d)</string>
+    <string name="knowledge_user_note_label">个人补充笔记（附加到指南末尾）</string>
 </resources>
