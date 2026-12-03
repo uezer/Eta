@@ -1666,4 +1666,26 @@
   <string name="voice_i18n_system_asr_unavailable">当前设备的系统内置语音识别不可用，请在语音设置中配置云端识别服务</string>
   <string name="voice_i18n_system_asr_no_response">系统语音识别服务未响应，请重试或在语音设置中切换云端服务</string>
   <string name="voice_i18n_system_asr_fallback_cloud">系统识别不可用，已切换云端识别</string>
+  <string name="route_token_usage">Token 用量统计</string>
+  <string name="token_usage_settings_summary">400 天用量账本、趋势图与模型明细</string>
+  <string name="usage_range_24h">24 小时</string>
+  <string name="usage_range_7d">7 天</string>
+  <string name="usage_range_30d">30 天</string>
+  <string name="usage_range_90d">90 天</string>
+  <string name="usage_range_400d">400 天</string>
+  <string name="usage_total_tokens">总 Token</string>
+  <string name="usage_metric_input">输入</string>
+  <string name="usage_metric_output">输出</string>
+  <string name="usage_metric_cached">缓存</string>
+  <string name="usage_metric_calls">调用</string>
+  <string name="usage_trend_title">用量趋势</string>
+  <string name="usage_by_provider">按提供商</string>
+  <string name="usage_by_model">按模型</string>
+  <string name="usage_calls_unit">次调用</string>
+  <string name="usage_deleted_badge">已移除</string>
+  <string name="usage_empty_title">暂无用量记录</string>
+  <string name="usage_empty_body">最近 400 天内的对话与上下文压缩 Token 消耗会自动记录并展示在这里。</string>
+  <string name="usage_debug_title">调试预览</string>
+  <string name="usage_debug_seed">注入演示数据</string>
+  <string name="usage_debug_clear">清空账本</string>
 </resources>

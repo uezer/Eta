@@ -86,12 +86,14 @@ internal class AgentRuntimeRunExecutor(
     )
 
     private val appContext = context.applicationContext
+    private val modelConfigByRunId = java.util.concurrent.ConcurrentHashMap<String, AgentModelClient.ModelConfig>()
 
     fun execute(
         session: AgentRuntimeSession,
         request: AgentRuntimeWire.RunRequest,
     ): Outcome {
         val runController = session.controller
+        modelConfigByRunId[request.runId] = request.config
         val archivedEvents = AgentRunArchiveStore.createEventBuffer(request.handoff)
         var entrySurfaceGuard: EntrySurfaceGuard? = null
         var toolExecutor: AutoCloseable? = null
@@ -557,6 +559,7 @@ internal class AgentRuntimeRunExecutor(
                 rewriteTargetMessageId = request.rewriteTargetMessageId,
             )
         } finally {
+            modelConfigByRunId.remove(request.runId)
             runCatching { appSeats?.releaseAll(request.runId) }
             runCatching { onAppSeatChanged("", "") }
             runCatching { toolsBinding?.close() }
@@ -625,6 +628,35 @@ internal class AgentRuntimeRunExecutor(
             event.recoveryProjection()?.let { durable ->
                 synchronized(archivedEvents) {
                     archivedEvents.add(durable)
+                }
+            }
+        }
+        if (event is AgentEvent.ContextCompaction && event.phase == AgentEvent.ContextCompaction.PHASE_COMPLETED && event.usage != null) {
+            val cfg = modelConfigByRunId[session.runId]
+            if (cfg != null) runBlocking {
+                runCatching {
+                    io.github.mangi.eta.data.repository.TokenUsageRepository.record(
+                        context = appContext,
+                        providerId = cfg.providerId,
+                        providerName = cfg.providerName,
+                        model = cfg.model,
+                        purpose = AgentTokenUsage.REQUEST_KIND_COMPACTION,
+                        usage = event.usage,
+                    )
+                }
+            }
+        } else if (event is AgentEvent.UsageReceived && event.round == 1) {
+            val cfg = modelConfigByRunId[session.runId]
+            if (cfg != null) runBlocking {
+                runCatching {
+                    io.github.mangi.eta.data.repository.TokenUsageRepository.record(
+                        context = appContext,
+                        providerId = cfg.providerId,
+                        providerName = cfg.providerName,
+                        model = cfg.model,
+                        purpose = event.usage.requestKind ?: AgentTokenUsage.REQUEST_KIND_CHAT,
+                        usage = event.usage,
+                    )
                 }
             }
         }

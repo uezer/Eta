@@ -27,8 +27,9 @@ import androidx.room.migration.Migration
         UserPersonaEntity::class,
         ScheduledTaskEntity::class,
         ScheduledTaskRunEntity::class,
+        TokenUsageLedgerEntity::class,
     ],
-    version = 31,
+    version = 32,
     exportSchema = false,
 )
 internal abstract class EtaDatabase : RoomDatabase() {
@@ -39,6 +40,7 @@ internal abstract class EtaDatabase : RoomDatabase() {
     abstract fun mcpServerDao(): McpServerDao
     abstract fun characterDao(): CharacterDao
     abstract fun scheduledTaskDao(): ScheduledTaskDao
+    abstract fun tokenUsageLedgerDao(): TokenUsageLedgerDao
 
     companion object {
         @Volatile
@@ -77,6 +79,7 @@ internal abstract class EtaDatabase : RoomDatabase() {
                         MIGRATION_28_29,
                         MIGRATION_29_30,
                         MIGRATION_30_31,
+                        MIGRATION_31_32,
                     )
                     .addCallback(object : Callback() {
                         override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) { createTextChunkCleanup(db) }
@@ -376,6 +379,28 @@ internal abstract class EtaDatabase : RoomDatabase() {
             database.execSQL(
                 "ALTER TABLE provider_models ADD COLUMN " +
                     "reasoning_capabilities_override_json TEXT NOT NULL DEFAULT 'null'"
+            )
+        }
+
+        internal val MIGRATION_31_32 = Migration(31, 32) { database ->
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS token_usage_ledger (" +
+                    "bucket_hour INTEGER NOT NULL, " +
+                    "day_offset_ms INTEGER NOT NULL, " +
+                    "provider_id TEXT NOT NULL, " +
+                    "provider_name TEXT NOT NULL, " +
+                    "model TEXT NOT NULL, " +
+                    "purpose TEXT NOT NULL, " +
+                    "input_tokens INTEGER NOT NULL, " +
+                    "output_tokens INTEGER NOT NULL, " +
+                    "cached_tokens INTEGER NOT NULL, " +
+                    "reasoning_tokens INTEGER NOT NULL, " +
+                    "calls INTEGER NOT NULL, " +
+                    "PRIMARY KEY(bucket_hour, day_offset_ms, provider_id, model, purpose))"
+            )
+            database.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_token_usage_ledger_bucket_hour " +
+                    "ON token_usage_ledger(bucket_hour)"
             )
         }
 

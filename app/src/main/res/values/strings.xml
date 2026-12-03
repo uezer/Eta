@@ -1685,4 +1685,26 @@
   <string name="voice_i18n_system_asr_unavailable">Built-in system speech recognition is unavailable on this device. Configure a cloud ASR in Speech Settings.</string>
   <string name="voice_i18n_system_asr_no_response">System speech recognition did not respond. Retry or switch to a cloud service in Speech Settings.</string>
   <string name="voice_i18n_system_asr_fallback_cloud">System speech unavailable; switched to cloud ASR</string>
+  <string name="route_token_usage">Token Usage</string>
+  <string name="token_usage_settings_summary">400-day token ledger, trends, and model breakdown</string>
+  <string name="usage_range_24h">24H</string>
+  <string name="usage_range_7d">7D</string>
+  <string name="usage_range_30d">30D</string>
+  <string name="usage_range_90d">90D</string>
+  <string name="usage_range_400d">400D</string>
+  <string name="usage_total_tokens">Total Tokens</string>
+  <string name="usage_metric_input">Input</string>
+  <string name="usage_metric_output">Output</string>
+  <string name="usage_metric_cached">Cached</string>
+  <string name="usage_metric_calls">Calls</string>
+  <string name="usage_trend_title">Usage Trend</string>
+  <string name="usage_by_provider">By Provider</string>
+  <string name="usage_by_model">By Model</string>
+  <string name="usage_calls_unit">calls</string>
+  <string name="usage_deleted_badge">Removed</string>
+  <string name="usage_empty_title">No Usage Yet</string>
+  <string name="usage_empty_body">Token usage from chats and compactions over the last 400 days will appear here.</string>
+  <string name="usage_debug_title">Debug Preview</string>
+  <string name="usage_debug_seed">Seed Demo Data</string>
+  <string name="usage_debug_clear">Clear Ledger</string>
 </resources>

@@ -27,6 +27,7 @@ import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.AccessibilityNew
 import androidx.compose.material.icons.rounded.AccountTree
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.BrightnessHigh
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.ChatBubble
@@ -547,6 +548,12 @@ private fun SettingsPageContent(
                 )
                 ContextWindowBudgetPref(prefs = agentPrefs)
                 ServiceTierPref(prefs = agentPrefs)
+                ArrowPreference(
+                    title = stringResource(R.string.route_token_usage),
+                    summary = stringResource(R.string.token_usage_settings_summary),
+                    startAction = { SettingsIcon(Icons.Rounded.BarChart) },
+                    onClick = { onNavigate(AppRoute.TokenUsage) },
+                )
                 ArrowPreference(
                     title = stringResource(R.string.conversation_title_settings_title),
                     startAction = { SettingsIcon(Icons.Rounded.AutoAwesome) },

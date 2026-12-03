@@ -55,6 +55,9 @@ sealed interface AppRoute : NavKey {
     data object AssistantOverlaySettings : AppRoute
 
     @Serializable
+    data object TokenUsage : AppRoute
+
+    @Serializable
     data object ActiveTasks : AppRoute
 
     @Serializable
