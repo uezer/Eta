@@ -113,6 +113,8 @@ internal fun AgentAppShell(
     onOpenSkills: () -> Unit,
     onOpenScheduledTasks: () -> Unit = {},
     onOpenPersonalAgent: () -> Unit = {},
+    onOpenAiCalls: () -> Unit = {},
+    onOpenMiniApps: () -> Unit = {},
     onOpenVoiceCall: () -> Unit = {},
     onOpenCharacters: () -> Unit,
     onOpenPermissions: () -> Unit,
@@ -197,6 +199,8 @@ internal fun AgentAppShell(
                 onOpenSkills = onOpenSkills,
                 onOpenScheduledTasks = onOpenScheduledTasks,
             onOpenPersonalAgent = onOpenPersonalAgent,
+            onOpenAiCalls = onOpenAiCalls,
+            onOpenMiniApps = onOpenMiniApps,
                 onOpenCharacters = onOpenCharacters,
                 onOpenPermissions = onOpenPermissions,
                 activeModelLabel = homeModelPickerState?.selectedModel?.displayName,
@@ -500,6 +504,10 @@ private fun titleForRoute(route: AppRoute?): String = when (route) {
     is AppRoute.PersonalAgent -> stringResource(R.string.route_personal_agent)
     is AppRoute.VoicePacks -> stringResource(R.string.route_voice_packs)
     is AppRoute.VoiceCall -> stringResource(R.string.route_voice_call)
+    is AppRoute.AiCalls -> stringResource(R.string.route_ai_calls)
+    is AppRoute.RemoteAccess -> stringResource(R.string.route_remote_access)
+    is AppRoute.MiniApps -> stringResource(R.string.route_mini_apps)
+    is AppRoute.Proactive -> stringResource(R.string.route_proactive)
     is AppRoute.ActiveTasks -> stringResource(R.string.active_tasks_title)
     is AppRoute.Characters -> stringResource(R.string.conversation_dock_characters)
     is AppRoute.CharacterDetail -> stringResource(R.string.ui_misc_route_character_detail)

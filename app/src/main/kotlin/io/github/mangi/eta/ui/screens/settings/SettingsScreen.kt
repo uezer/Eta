@@ -23,6 +23,8 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Devices
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.AccessibilityNew
 import androidx.compose.material.icons.rounded.AccountTree
@@ -635,6 +637,11 @@ private fun SettingsPageContent(
                     onClick = { onNavigate(AppRoute.McpServers) },
                 )
                 ArrowPreference(
+                    title = stringResource(R.string.route_remote_access),
+                    startAction = { SettingsIcon(Icons.Rounded.Devices) },
+                    onClick = { onNavigate(AppRoute.RemoteAccess) },
+                )
+                ArrowPreference(
                     title = stringResource(R.string.ui_misc_route_subagents),
                     startAction = { SettingsIcon(Icons.Rounded.JoinLeft) },
                     onClick = { onNavigate(AppRoute.Subagents) },
@@ -648,6 +655,11 @@ private fun SettingsPageContent(
                     title = stringResource(R.string.route_scheduled_tasks),
                     startAction = { SettingsIcon(Icons.Rounded.Schedule) },
                     onClick = { onNavigate(AppRoute.ScheduledTasks) },
+                )
+                ArrowPreference(
+                    title = stringResource(R.string.route_proactive),
+                    startAction = { SettingsIcon(Icons.Rounded.NotificationsActive) },
+                    onClick = { onNavigate(AppRoute.Proactive) },
                 )
                 ArrowPreference(
                     title = stringResource(R.string.active_tasks_title),

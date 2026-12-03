@@ -93,6 +93,10 @@ import io.github.mangi.eta.ui.screens.knowledge.KnowledgeCatalogScreen
 import io.github.mangi.eta.ui.screens.checklists.SavedChecklistsScreen
 import io.github.mangi.eta.ui.screens.conversations.ConversationProjectsScreen
 import io.github.mangi.eta.ui.screens.personal.PersonalAgentScreen
+import io.github.mangi.eta.ui.screens.calls.AiCallsScreen
+import io.github.mangi.eta.ui.screens.miniapp.MiniAppsScreen
+import io.github.mangi.eta.ui.screens.proactive.ProactiveScreen
+import io.github.mangi.eta.ui.screens.remote.RemoteAccessScreen
 import io.github.mangi.eta.ui.screens.voice.VoicePacksScreen
 import io.github.mangi.eta.ui.screens.voicecall.VoiceCallMiniBar
 import io.github.mangi.eta.ui.screens.voicecall.VoiceCallScreen
@@ -389,6 +393,8 @@ fun AgentAppRoot(
             onOpenSkills = { pushRoute(AppRoute.Skills) },
             onOpenScheduledTasks = { pushRoute(AppRoute.ScheduledTasks) },
             onOpenPersonalAgent = { pushRoute(AppRoute.PersonalAgent) },
+            onOpenAiCalls = { pushRoute(AppRoute.AiCalls) },
+            onOpenMiniApps = { pushRoute(AppRoute.MiniApps) },
             onOpenVoiceCall = { pushRoute(AppRoute.VoiceCall) },
             onOpenCharacters = { pushRoute(AppRoute.Characters) },
             onOpenPermissions = { pushRoute(AppRoute.Permissions) },
@@ -605,6 +611,18 @@ fun AgentAppRoot(
                     }
                     entry<AppRoute.RunTimeline>(swipeDismiss = activeSwipeDismiss) {
                         RunTimelineScreen(onBack = ::popRoute)
+                    }
+                    entry<AppRoute.Proactive>(swipeDismiss = activeSwipeDismiss) {
+                        ProactiveScreen(onBack = ::popRoute)
+                    }
+                    entry<AppRoute.MiniApps>(swipeDismiss = activeSwipeDismiss) {
+                        MiniAppsScreen(onBack = ::popRoute)
+                    }
+                    entry<AppRoute.RemoteAccess>(swipeDismiss = activeSwipeDismiss) {
+                        RemoteAccessScreen(onBack = ::popRoute)
+                    }
+                    entry<AppRoute.AiCalls>(swipeDismiss = activeSwipeDismiss) {
+                        AiCallsScreen(onBack = ::popRoute)
                     }
                     entry<AppRoute.VoiceCall>(swipeDismiss = activeSwipeDismiss) {
                         VoiceCallScreen(onMinimizeBack = ::popRoute)
