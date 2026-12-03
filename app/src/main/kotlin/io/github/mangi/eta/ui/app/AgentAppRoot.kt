@@ -91,6 +91,7 @@ import io.github.mangi.eta.ui.screens.permissions.PermissionHealthScreen
 import io.github.mangi.eta.ui.screens.settings.AssistantOverlaySettingsScreen
 import io.github.mangi.eta.ui.screens.knowledge.KnowledgeCatalogScreen
 import io.github.mangi.eta.ui.screens.checklists.SavedChecklistsScreen
+import io.github.mangi.eta.ui.screens.conversations.ConversationProjectsScreen
 import io.github.mangi.eta.ui.screens.timeline.RunTimelineScreen
 import io.github.mangi.eta.ui.screens.workflow.WorkflowsScreen
 import io.github.mangi.eta.ui.screens.tasks.SavedTasksScreen
@@ -593,6 +594,15 @@ fun AgentAppRoot(
                     }
                     entry<AppRoute.RunTimeline>(swipeDismiss = activeSwipeDismiss) {
                         RunTimelineScreen(onBack = ::popRoute)
+                    }
+                    entry<AppRoute.ConversationProjects>(swipeDismiss = activeSwipeDismiss) {
+                        ConversationProjectsScreen(
+                            onBack = ::popRoute,
+                            onOpenConversation = { conversationId ->
+                                agentState.selectConversation(conversationId)
+                                navigator.popToHome()
+                            },
+                        )
                     }
                     entry<AppRoute.ActiveTasks>(swipeDismiss = activeSwipeDismiss) {
                         ActiveTasksScreen(

@@ -1795,4 +1795,8 @@
     <string name="workflows_templates_section">工作流模板 (%1$d)</string>
     <string name="route_run_timeline">执行时间线与回放</string>
     <string name="run_timeline_settings_summary">结构化执行时间线、帧级回放、来源溯源与 Markdown/JSON 导出</string>
+    <string name="route_conversation_projects">项目分组与自动归档</string>
+    <string name="conversation_projects_settings_summary">按项目归类对话并自动归档超期静默对话</string>
+    <string name="auto_archive_title">超期自动归档</string>
+    <string name="auto_archive_desc">未置顶且超过设定天数无新消息的对话将自动收进归档，随时可恢复。</string>
 </resources>

@@ -76,6 +76,9 @@ sealed interface AppRoute : NavKey {
     data object RunTimeline : AppRoute
 
     @Serializable
+    data object ConversationProjects : AppRoute
+
+    @Serializable
     data object ActiveTasks : AppRoute
 
     @Serializable

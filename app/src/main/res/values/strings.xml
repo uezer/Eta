@@ -1814,4 +1814,8 @@
     <string name="workflows_templates_section">Workflow Templates (%1$d)</string>
     <string name="route_run_timeline">Run Timeline &amp; Replay</string>
     <string name="run_timeline_settings_summary">Structured step timeline, frame playback, sources &amp; report export</string>
+    <string name="route_conversation_projects">Projects &amp; Auto-Archive</string>
+    <string name="conversation_projects_settings_summary">Group conversations by project and auto-archive stale chats</string>
+    <string name="auto_archive_title">Auto-Archive Inactive Conversations</string>
+    <string name="auto_archive_desc">Automatically archive unpinned chats with no new messages after the selected days.</string>
 </resources>

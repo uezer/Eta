@@ -601,6 +601,12 @@ private fun SettingsPageContent(
                     onClick = { onNavigate(AppRoute.RunTimeline) },
                 )
                 ArrowPreference(
+                    title = stringResource(R.string.route_conversation_projects),
+                    summary = stringResource(R.string.conversation_projects_settings_summary),
+                    startAction = { SettingsIcon(Icons.AutoMirrored.Rounded.MenuBook) },
+                    onClick = { onNavigate(AppRoute.ConversationProjects) },
+                )
+                ArrowPreference(
                     title = stringResource(R.string.conversation_title_settings_title),
                     startAction = { SettingsIcon(Icons.Rounded.AutoAwesome) },
                     onClick = { onNavigate(AppRoute.ConversationTitleSettings) },

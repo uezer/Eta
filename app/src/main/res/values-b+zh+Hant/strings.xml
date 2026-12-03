@@ -1692,4 +1692,8 @@
     <string name="workflows_templates_section">工作流範本 (%1$d)</string>
     <string name="route_run_timeline">執行時間線與回放</string>
     <string name="run_timeline_settings_summary">結構化執行時間線、影格回放、來源溯源與報告匯出</string>
+    <string name="route_conversation_projects">專案分組與自動封存</string>
+    <string name="conversation_projects_settings_summary">依專案歸類對話並自動封存超期靜默對話</string>
+    <string name="auto_archive_title">超期自動封存</string>
+    <string name="auto_archive_desc">未置頂且超過設定天數無新訊息的對話將自動封存，隨時可恢復。</string>
 </resources>
