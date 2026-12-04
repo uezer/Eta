@@ -1,58 +1,79 @@
 /*
- * Clean-slate Phase 5 (G1) PersonalAgentScreen, built 1:1 after Mika PersonalAgentScreen.kt.
+ * Clean-slate Phase 5 (G1) PersonalAgentScreen, built 1:1 after Mika PersonalAgentScreen.kt:
+ * - Centered PersonalHeader: top-left back button + centered 58dp Eta badge + "Eta" wordmark + active task pill
+ * - Centered welcome state + date-grouped symmetrical bubbles + Markdown replies + bottom pill PersonalComposer
+ * - 3-Tab Segmented Profile Dialog (Tasks / Memory / Skills) + bottom-sheet Task detail
  */
 package io.github.mangi.eta.ui.screens.personal
 
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.List
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Book
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -61,71 +82,47 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import io.github.mangi.eta.BuildConfig
 import io.github.mangi.eta.personal.EtaPersonalRuntime
-import io.github.mangi.eta.personal.PersonalAgentCoordinator
 import io.github.mangi.eta.personal.PersonalSystemException
 import io.github.mangi.eta.personal.PersonalTask
 import io.github.mangi.eta.ui.components.chat.DeskNeedCard
 import io.github.mangi.eta.ui.components.chat.DeskNeedItem
 import io.github.mangi.eta.ui.components.chat.DeskNeedKind
 import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
+import io.github.mangi.eta.ui.markdown.MarkdownTone
+import io.github.mangi.eta.ui.markdown.StaticMarkdown
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.Button
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.glass.GlassDialog
-import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
-private enum class PersonalProfileTab(val label: String, val icon: ImageVector) {
-    Tasks("任务", Icons.AutoMirrored.Rounded.List),
-    Memory("长期记忆", Icons.Rounded.Book),
-    Tools("能力", Icons.Rounded.AutoAwesome),
-}
-
-private data class PersonalTaskTone(val icon: ImageVector, val ink: Color, val fill: Color)
-
-private fun personalTaskStatusLabel(status: String): String = when (status) {
-    "running" -> "执行中"
-    "queued" -> "排队中"
-    "needs_you" -> "要你处理"
-    "paused" -> "已暂停"
-    "finishing" -> "整理结果中"
-    "completed" -> "已完成"
-    "cancelled" -> "已取消"
-    "partial" -> "部分完成"
-    else -> "未完成"
-}
-
-private fun personalTaskTone(task: PersonalTask, primary: Color): PersonalTaskTone = when (task.status) {
-    "completed" -> PersonalTaskTone(Icons.Rounded.Check, Color(0xFF1B8A5A), Color(0xFF1B8A5A).copy(alpha = 0.14f))
-    "needs_you", "paused", "partial" -> PersonalTaskTone(Icons.Rounded.Info, Color(0xFFE68A00), Color(0xFFE68A00).copy(alpha = 0.14f))
-    "failed" -> PersonalTaskTone(Icons.Rounded.Info, Color(0xFFD93829), Color(0xFFD93829).copy(alpha = 0.14f))
-    "cancelled" -> PersonalTaskTone(Icons.Rounded.Stop, Color(0xFF7A7A7A), Color(0xFF7A7A7A).copy(alpha = 0.12f))
-    "queued" -> PersonalTaskTone(Icons.Rounded.Schedule, Color(0xFF7A7A7A), Color(0xFF7A7A7A).copy(alpha = 0.12f))
-    else -> PersonalTaskTone(Icons.Rounded.AutoAwesome, primary, primary.copy(alpha = 0.14f))
+@Composable
+private fun rememberPersonalDayFormatter(): DateTimeFormatter {
+    val locale = LocalConfiguration.current.locales[0]
+    return remember(locale) {
+        DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)
+    }
 }
 
 @Composable
@@ -141,8 +138,9 @@ fun PersonalAgentScreen(
     val streamingReply by runtime.streamingReply.collectAsState()
     val runtimeError by runtime.error.collectAsState()
     val memoryText by runtime.memorySnapshot.collectAsState()
-    val colors = MiuixTheme.colorScheme
+    val palette = rememberPersonalPalette()
     val scope = rememberCoroutineScope()
+    val keyboard = LocalSoftwareKeyboardController.current
 
     var draft by rememberSaveable { mutableStateOf("") }
     var sendError by remember { mutableStateOf<String?>(null) }
@@ -151,6 +149,8 @@ fun PersonalAgentScreen(
     var reviseInput by rememberSaveable { mutableStateOf("") }
     var newMemoryInput by rememberSaveable { mutableStateOf("") }
     var followLatest by rememberSaveable { mutableStateOf(true) }
+    var composerHeight by remember { mutableIntStateOf(0) }
+    var previousComposerHeight by remember { mutableIntStateOf(0) }
 
     val messages = remember(state.messages) {
         state.messages.filter { it.role != "task" && it.conversationText().isNotBlank() }
@@ -159,9 +159,11 @@ fun PersonalAgentScreen(
     val hasDemo = remember(state.tasks, state.messages) {
         state.tasks.any { it.id.startsWith("demo-") } || state.messages.any { it.id.startsWith("demo-") }
     }
-    val listState = rememberLazyListState()
+
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = messages.size)
+    var previousMessageCount by rememberSaveable { mutableIntStateOf(messages.size) }
     val zone = remember { ZoneId.systemDefault() }
-    val dayFmt = remember { DateTimeFormatter.ofPattern("yyyy年M月d日") }
+    val dayFormat = rememberPersonalDayFormatter()
 
     LaunchedEffect(listState) {
         snapshotFlow { listState.isScrollInProgress to listState.layoutInfo }.collect { (scrolling, layout) ->
@@ -171,21 +173,36 @@ fun PersonalAgentScreen(
         }
     }
 
-    LaunchedEffect(messages.size, streamingReply.length) {
-        if (followLatest && listState.layoutInfo.totalItemsCount > 0) {
+    LaunchedEffect(messages.size, streamingReply.length, busy) {
+        val countChanged = previousMessageCount != messages.size
+        previousMessageCount = messages.size
+        if ((countChanged || busy) && followLatest && listState.layoutInfo.totalItemsCount > 0) {
             listState.scrollToItem(listState.layoutInfo.totalItemsCount - 1)
         }
+    }
+
+    LaunchedEffect(composerHeight) {
+        val growth = composerHeight - previousComposerHeight
+        previousComposerHeight = composerHeight
+        if (growth > 0 && followLatest && !listState.isScrollInProgress) {
+            listState.scrollBy(growth.toFloat())
+        }
+    }
+
+    LaunchedEffect(selectedTaskId) {
+        reviseInput = ""
     }
 
     fun submitMessage() {
         val text = draft.trim()
         if (text.isEmpty()) return
         draft = ""
+        keyboard?.hide()
         followLatest = true
         scope.launch {
             runCatching { runtime.send(text) }.onFailure { err ->
                 draft = text
-                sendError = (err as? PersonalSystemException)?.message ?: err.message ?: "发送失败"
+                sendError = (err as? PersonalSystemException)?.message ?: err.message ?: "发送失败，请再试一次。"
             }
         }
     }
@@ -193,12 +210,13 @@ fun PersonalAgentScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.background)
+            .background(palette.bg)
             .statusBarsPadding(),
     ) {
         PersonalHeader(
             active = activeTasks,
             hasDemo = hasDemo,
+            palette = palette,
             onBack = onBack,
             onOpenProfile = {
                 runtime.refreshMemorySnapshot()
@@ -214,8 +232,8 @@ fun PersonalAgentScreen(
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(horizontal = PersonalSpace.Page, vertical = PersonalSpace.S12),
+                verticalArrangement = Arrangement.spacedBy(PersonalSpace.S12),
             ) {
                 if (messages.isEmpty() && !busy) {
                     item("welcome") {
@@ -226,23 +244,24 @@ fun PersonalAgentScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Text(
-                                text = "你的个人助手",
-                                fontSize = 22.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = colors.onSurface,
+                                text = "从这里，一直聊下去。",
+                                style = PersonalType.LargeTitle,
+                                color = palette.ink,
                                 textAlign = TextAlign.Center,
                             )
                             Text(
-                                text = "直接发消息聊聊，或交代上网、操作手机、处理文件等任务；后台办事期间聊天照常继续。",
-                                fontSize = 14.sp,
-                                color = colors.onSurfaceVariantSummary,
+                                text = "想法、日常，和你交给我的事。\n随时回来，都能接着讲。",
+                                style = PersonalType.Body,
+                                color = palette.ink2,
                                 textAlign = TextAlign.Center,
-                                modifier = Modifier.padding(top = 12.dp),
+                                modifier = Modifier.padding(top = PersonalSpace.S12),
                             )
-                            TextButton(
-                                text = "检查主模型配置",
+                            PersonalTextLink(
+                                text = "查看当前模型",
                                 onClick = onOpenModelProviders,
-                                modifier = Modifier.padding(top = 16.dp),
+                                color = palette.accent,
+                                style = PersonalType.Label,
+                                modifier = Modifier.padding(top = PersonalSpace.S16),
                             )
                         }
                     }
@@ -263,95 +282,71 @@ fun PersonalAgentScreen(
                     ) {
                         if (date != prevDate) {
                             Text(
-                                text = dayFmt.format(date),
-                                fontSize = 11.sp,
-                                color = colors.onSurfaceVariantSummary,
+                                text = dayFormat.format(date),
+                                style = PersonalType.Micro,
+                                color = palette.ink3,
                                 modifier = Modifier
                                     .align(Alignment.CenterHorizontally)
-                                    .padding(vertical = 8.dp),
+                                    .padding(vertical = PersonalSpace.S8),
                             )
-                            Spacer(Modifier.height(4.dp))
+                            Spacer(Modifier.height(PersonalSpace.S12))
                         }
+
                         if (linkedTask != null) {
                             Text(
                                 text = "${linkedTask.title} · ${personalTaskStatusLabel(linkedTask.status)}",
-                                fontSize = 11.sp,
-                                color = colors.onSurfaceVariantSummary,
+                                style = PersonalType.Micro,
+                                color = palette.ink2,
                                 modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
                             )
                         }
-                        val bubbleShape = if (isUser) {
-                            RoundedCornerShape(topStart = 18.dp, topEnd = 4.dp, bottomStart = 18.dp, bottomEnd = 18.dp)
-                        } else {
-                            RoundedCornerShape(topStart = 4.dp, topEnd = 18.dp, bottomStart = 18.dp, bottomEnd = 18.dp)
-                        }
-                        Box(
-                            modifier = Modifier
-                                .widthIn(max = if (isUser) 290.dp else 360.dp)
-                                .background(
-                                    color = if (isUser) colors.primary else colors.surfaceContainer,
-                                    shape = bubbleShape,
-                                )
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                        ) {
+
+                        val bubbleModifier = Modifier
+                            .fillMaxWidth(if (isUser) 0.8f else 1f)
+                            .wrapContentWidth(if (isUser) Alignment.End else Alignment.Start)
+                            .background(
+                                color = if (isUser) palette.accent else palette.answer,
+                                shape = if (isUser) PersonalShapes.UserBubble else PersonalShapes.AnswerBubble,
+                            )
+                            .padding(horizontal = 14.dp, vertical = 10.dp)
+
+                        if (isUser) {
                             Text(
                                 text = text,
-                                fontSize = 14.sp,
-                                color = if (isUser) colors.onPrimary
-                                else if (msg.error) Color(0xFFD93829)
-                                else colors.onSurface,
+                                style = PersonalType.Body,
+                                color = palette.onAccent,
+                                modifier = bubbleModifier,
+                            )
+                        } else {
+                            PersonalReplyBubble(
+                                text = text,
+                                isError = msg.error,
+                                palette = palette,
+                                bubbleModifier = bubbleModifier,
+                                linkedTask = linkedTask,
+                                isNoModel = msg.systemType == "no_model",
+                                onOpenTask = { linkedTask?.let { selectedTaskId = it.id } },
+                                onOpenModelProviders = onOpenModelProviders,
                             )
                         }
+
                         if (isUser && !msg.handled) {
                             Text(
                                 text = "已收到",
-                                fontSize = 11.sp,
-                                color = colors.onSurfaceVariantSummary,
+                                style = PersonalType.Micro,
+                                color = palette.ink3,
                                 modifier = Modifier.padding(top = 4.dp, end = 5.dp),
                             )
-                        }
-                        if (!isUser) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                IconButton(
-                                    onClick = {
-                                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                        cm?.setPrimaryClip(ClipData.newPlainText("Eta Personal Reply", text))
-                                    },
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.ContentCopy,
-                                        contentDescription = "复制",
-                                        modifier = Modifier.size(16.dp),
-                                        tint = colors.onSurfaceVariantSummary,
-                                    )
-                                }
-                                if (linkedTask != null) {
-                                    TextButton(text = "查看任务", onClick = { selectedTaskId = linkedTask.id })
-                                }
-                                if (msg.systemType == "no_model") {
-                                    TextButton(text = "去配置主模型", onClick = onOpenModelProviders)
-                                }
-                            }
                         }
                     }
                 }
 
                 if (busy) {
                     item("streaming") {
-                        Box(
-                            modifier = Modifier
-                                .background(
-                                    colors.surfaceContainer,
-                                    RoundedCornerShape(topStart = 4.dp, topEnd = 18.dp, bottomStart = 18.dp, bottomEnd = 18.dp),
-                                )
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                        ) {
-                            Text(
-                                text = streamingReply.ifBlank { "正在思考…" },
-                                fontSize = 14.sp,
-                                color = colors.onSurface,
-                            )
-                        }
+                        PersonalStreamingBubble(
+                            text = streamingReply,
+                            palette = palette,
+                        )
                     }
                 }
 
@@ -370,35 +365,54 @@ fun PersonalAgentScreen(
                         )
                     }
                 }
+
                 item("bottom_anchor") { Spacer(Modifier.height(4.dp)) }
             }
 
-            if (!followLatest && messages.isNotEmpty()) {
-                Box(
+            androidx.compose.animation.AnimatedVisibility(
+                visible = !followLatest && messages.isNotEmpty(),
+                enter = fadeIn(tween(180)) + slideInVertically(tween(180)) { it / 2 },
+                exit = fadeOut(tween(150)) + slideOutVertically(tween(150)) { it / 2 },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 8.dp),
+            ) {
+                Row(
                     modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 8.dp)
-                        .shadow(4.dp, CircleShape)
+                        .personalFloatShadow(palette, CircleShape, elevation = 4.dp)
                         .clip(CircleShape)
-                        .background(colors.surfaceContainer)
-                        .clickable {
+                        .background(palette.surface)
+                        .border(0.5.dp, palette.edge, CircleShape)
+                        .clickable(role = Role.Button) {
                             followLatest = true
                             scope.launch {
                                 val lastIdx = (listState.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)
                                 listState.scrollToItem(lastIdx)
                             }
                         }
-                        .padding(horizontal = 14.dp, vertical = 6.dp),
+                        .padding(horizontal = 14.dp, vertical = 7.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("回到最新", fontSize = 12.sp, color = colors.primary)
+                    Icon(
+                        imageVector = Icons.Rounded.KeyboardArrowDown,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = palette.accent,
+                    )
+                    Text("回到最新消息", style = PersonalType.Hint, color = palette.accent)
                 }
             }
         }
 
         PersonalComposer(
             text = draft,
+            busy = busy,
+            hasHistory = messages.isNotEmpty(),
+            palette = palette,
             onTextChange = { draft = it },
             onSend = ::submitMessage,
+            modifier = Modifier.onSizeChanged { composerHeight = it.height },
         )
     }
 
@@ -424,120 +438,28 @@ fun PersonalAgentScreen(
         )
     }
 
-    val task: PersonalTask? = selectedTaskId?.let { id -> state.tasks.find { it.id == id } }
-    if (task != null) {
-        val tone = personalTaskTone(task, colors.primary)
-        Dialog(
-            onDismissRequest = { selectedTaskId = null },
-            properties = DialogProperties(usePlatformDefaultWidth = false),
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clickable(onClick = { selectedTaskId = null }),
-                contentAlignment = Alignment.BottomCenter,
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 580.dp)
-                        .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
-                        .background(colors.surface)
-                        .clickable(enabled = false, onClick = {})
-                        .padding(horizontal = 20.dp, vertical = 16.dp)
-                        .navigationBarsPadding(),
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .weight(1f, fill = false)
-                            .verticalScroll(rememberScrollState())
-                            .padding(bottom = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
-                    ) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .background(tone.fill, RoundedCornerShape(12.dp)),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Icon(tone.icon, contentDescription = null, modifier = Modifier.size(19.dp), tint = tone.ink)
-                            }
-                            Text(
-                                text = personalTaskStatusLabel(task.status),
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = tone.ink,
-                            )
-                        }
-                        Text(
-                            text = task.title,
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = colors.onSurface,
-                        )
-                        if (task.goal.isNotBlank() && task.goal != task.title) {
-                            PersonalTaskSection("目标", task.goal)
-                        }
-                        if (task.detail.isNotBlank() && task.detail != task.goal && task.detail != task.result) {
-                            PersonalTaskSection("进展", task.detail)
-                        }
-                        if (!task.result.isNullOrBlank()) {
-                            PersonalTaskSection("结果", task.result)
-                        }
-                        if (!task.terminal) {
-                            TextField(
-                                value = reviseInput,
-                                onValueChange = { reviseInput = it },
-                                label = "补充或更正要求…",
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                    }
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(colors.outline))
-                    Spacer(Modifier.height(12.dp))
-                    if (!task.terminal && reviseInput.isNotBlank()) {
-                        Button(
-                            onClick = {
-                                runtime.reviseTask(task.id, reviseInput)
-                                reviseInput = ""
-                            },
-                            colors = ButtonDefaults.buttonColorsPrimary(),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text("补充要求")
-                        }
-                        Spacer(Modifier.height(8.dp))
-                    }
-                    Button(
-                        onClick = {
-                            selectedTaskId = null
-                            onDelegateToMainChat(task.goal)
-                        },
-                        colors = ButtonDefaults.buttonColorsPrimary(),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(if (task.status == "needs_you") "去处理这件事" else "转入主对话查看")
-                    }
-                    if (!task.terminal) {
-                        TextButton(
-                            text = "停止这件事",
-                            onClick = {
-                                runtime.stopTask(task.id)
-                                selectedTaskId = null
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 4.dp),
-                        )
-                    }
-                    Spacer(Modifier.height(8.dp))
+    val selectedTask = selectedTaskId?.let { id -> state.tasks.find { it.id == id } }
+    if (selectedTask != null) {
+        PersonalTaskSheet(
+            task = selectedTask,
+            reviseInput = reviseInput,
+            onReviseInputChange = { reviseInput = it },
+            onSubmitRevise = {
+                if (reviseInput.isNotBlank()) {
+                    runtime.reviseTask(selectedTask.id, reviseInput)
+                    reviseInput = ""
                 }
-            }
-        }
+            },
+            onDismiss = { selectedTaskId = null },
+            onOpen = {
+                selectedTaskId = null
+                onDelegateToMainChat(selectedTask.goal)
+            },
+            onStop = {
+                runtime.stopTask(selectedTask.id)
+                selectedTaskId = null
+            },
+        )
     }
 
     val errorToShow = sendError ?: runtimeError
@@ -551,15 +473,18 @@ fun PersonalAgentScreen(
                 runtime.clearError()
             },
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(errorToShow, fontSize = 13.sp)
-                TextButton(
-                    text = "知道了",
-                    onClick = {
-                        sendError = null
-                        runtime.clearError()
-                    },
-                )
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(errorToShow, style = PersonalType.Caption, color = palette.ink)
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                    PersonalTextLink(
+                        text = "知道了",
+                        color = palette.accent,
+                        onClick = {
+                            sendError = null
+                            runtime.clearError()
+                        },
+                    )
+                }
             }
         }
     }
@@ -569,25 +494,28 @@ fun PersonalAgentScreen(
 private fun PersonalHeader(
     active: List<PersonalTask>,
     hasDemo: Boolean,
+    palette: PersonalPalette,
     onBack: () -> Unit,
     onOpenProfile: () -> Unit,
     onTask: (PersonalTask) -> Unit,
     onToggleDemo: () -> Unit,
 ) {
-    val colors = MiuixTheme.colorScheme
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp),
+            .padding(horizontal = PersonalSpace.Page, vertical = 6.dp),
     ) {
         Box(
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .padding(top = 4.dp),
         ) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "返回")
-            }
+            PersonalBarIconButton(
+                icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                contentDescription = "返回",
+                onClick = onBack,
+                palette = palette,
+            )
         }
 
         if (BuildConfig.DEBUG) {
@@ -596,13 +524,13 @@ private fun PersonalHeader(
                     .align(Alignment.TopEnd)
                     .padding(top = 4.dp),
             ) {
-                IconButton(onClick = onToggleDemo) {
-                    Icon(
-                        imageVector = Icons.Rounded.AutoAwesome,
-                        contentDescription = if (hasDemo) "清除演示" else "演示预览",
-                        tint = if (hasDemo) colors.primary else colors.onSurfaceVariantSummary,
-                    )
-                }
+                PersonalBarIconButton(
+                    icon = Icons.Rounded.AutoAwesome,
+                    contentDescription = if (hasDemo) "清除演示" else "演示预览",
+                    onClick = onToggleDemo,
+                    palette = palette,
+                    tint = if (hasDemo) palette.accent else palette.ink2,
+                )
             }
         }
 
@@ -615,55 +543,47 @@ private fun PersonalHeader(
             Box(
                 modifier = Modifier
                     .size(58.dp)
-                    .shadow(6.dp, CircleShape)
-                    .background(colors.surface, CircleShape)
-                    .border(0.5.dp, colors.outline, CircleShape)
+                    .personalFloatShadow(palette, CircleShape, elevation = 6.dp)
+                    .background(palette.surface, CircleShape)
+                    .border(0.5.dp, palette.edge, CircleShape)
                     .clip(CircleShape)
-                    .clickable(role = Role.Button, onClick = onOpenProfile),
+                    .clickable(
+                        onClickLabel = "查看活动",
+                        role = Role.Button,
+                        onClick = onOpenProfile,
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(52.dp)
-                        .clip(CircleShape)
-                        .background(colors.primary.copy(alpha = 0.14f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = "E",
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.primary,
-                    )
-                }
+                PersonalEtaLogo(size = 52.dp, palette = palette)
             }
             Text(
                 text = "Eta",
-                fontSize = 18.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = colors.onSurface,
+                style = PersonalType.Wordmark,
+                color = palette.ink,
                 modifier = Modifier.padding(top = 7.dp),
             )
 
             val head = active.firstOrNull()
             if (head != null) {
-                val tone = personalTaskTone(head, colors.primary)
+                val tone = personalTaskTone(head, palette)
                 val showAll = active.size > 1
                 Row(
                     modifier = Modifier
-                        .padding(top = 4.dp)
+                        .padding(top = PersonalSpace.S4)
                         .heightIn(min = 32.dp)
-                        .clip(CircleShape)
+                        .clip(PersonalShapes.Pill)
                         .background(tone.fill)
-                        .clickable(role = Role.Button) { if (showAll) onOpenProfile() else onTask(head) }
+                        .clickable(role = Role.Button) {
+                            if (showAll) onOpenProfile() else onTask(head)
+                        }
                         .padding(horizontal = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(tone.icon, contentDescription = null, modifier = Modifier.size(14.dp), tint = tone.ink)
                     Text(
-                        text = if (showAll) "${active.size} 件任务进行中" else head.detail.ifBlank { head.title },
-                        fontSize = 12.sp,
+                        text = if (showAll) "${active.size} 个任务进行中" else head.detail.ifBlank { head.title },
+                        style = PersonalType.Hint,
                         color = tone.ink,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -677,300 +597,277 @@ private fun PersonalHeader(
 }
 
 @Composable
-private fun PersonalComposer(
+private fun PersonalReplyBubble(
     text: String,
-    onTextChange: (String) -> Unit,
-    onSend: () -> Unit,
+    isError: Boolean,
+    palette: PersonalPalette,
+    bubbleModifier: Modifier,
+    linkedTask: PersonalTask?,
+    isNoModel: Boolean,
+    onOpenTask: () -> Unit,
+    onOpenModelProviders: () -> Unit,
 ) {
-    val colors = MiuixTheme.colorScheme
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .imePadding()
-            .padding(horizontal = 16.dp, vertical = 10.dp)
-            .background(colors.surfaceContainer, RoundedCornerShape(24.dp))
-            .border(1.dp, colors.outline, RoundedCornerShape(24.dp))
-            .padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.weight(1f)) {
-            if (text.isEmpty()) {
-                Text(
-                    text = "和个人助手聊聊，或交代一件任务…",
-                    fontSize = 14.sp,
-                    color = colors.onSurfaceVariantSummary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+    val context = LocalContext.current
+    var copied by remember { mutableStateOf(false) }
+
+    LaunchedEffect(copied) {
+        if (copied) {
+            delay(1500)
+            copied = false
+        }
+    }
+
+    Column {
+        Box(modifier = bubbleModifier) {
+            SelectionContainer {
+                if (isError) {
+                    Text(text = text, style = PersonalType.Body, color = palette.bad)
+                } else {
+                    StaticMarkdown(content = text, tone = MarkdownTone.Answer)
+                }
+            }
+        }
+        Row(
+            modifier = Modifier.padding(top = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .clickable(onClickLabel = "复制", role = Role.Button) {
+                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                        cm?.setPrimaryClip(ClipData.newPlainText("Eta Personal Reply", text))
+                        copied = true
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = if (copied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
+                    contentDescription = if (copied) "已复制" else "复制",
+                    modifier = Modifier.size(17.dp),
+                    tint = if (copied) palette.ok else palette.ink2,
                 )
             }
-            BasicTextField(
-                value = text,
-                onValueChange = onTextChange,
-                modifier = Modifier.fillMaxWidth(),
-                textStyle = TextStyle(fontSize = 14.sp, color = colors.onSurface),
-                cursorBrush = SolidColor(colors.primary),
-                maxLines = 4,
-            )
-        }
-        val canSend = text.isNotBlank()
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .clip(CircleShape)
-                .background(if (canSend) colors.primary else colors.surfaceContainerHigh)
-                .clickable(enabled = canSend, onClick = onSend),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.ArrowUpward,
-                contentDescription = "发送",
-                modifier = Modifier.size(18.dp),
-                tint = if (canSend) colors.onPrimary else colors.onSurfaceVariantSummary,
-            )
+            if (linkedTask != null) {
+                PersonalTextLink(
+                    text = "查看任务",
+                    onClick = onOpenTask,
+                    color = palette.accent,
+                    style = PersonalType.Hint,
+                )
+            }
+            if (isNoModel) {
+                PersonalTextLink(
+                    text = "查看当前模型",
+                    onClick = onOpenModelProviders,
+                    color = palette.accent,
+                    style = PersonalType.Hint,
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun PersonalProfileDialog(
-    tasks: List<PersonalTask>,
-    memoryText: String,
-    summaryText: String,
-    coveredCount: Int,
-    newMemoryInput: String,
-    onNewMemoryInputChange: (String) -> Unit,
-    onAddMemory: () -> Unit,
-    onDismiss: () -> Unit,
-    onTask: (PersonalTask) -> Unit,
+private fun PersonalStreamingBubble(
+    text: String,
+    palette: PersonalPalette,
 ) {
-    val colors = MiuixTheme.colorScheme
-    var selectedTab by rememberSaveable { mutableStateOf(PersonalProfileTab.Tasks) }
-    val shape = RoundedCornerShape(28.dp)
-
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .wrapContentWidth(Alignment.Start)
+            .background(palette.answer, PersonalShapes.AnswerBubble)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(16.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Column(
-                modifier = Modifier
-                    .widthIn(max = 460.dp)
-                    .fillMaxWidth()
-                    .shadow(12.dp, shape)
-                    .background(colors.surface, shape)
-                    .border(1.dp, colors.outline, shape)
-                    .clip(shape)
-                    .padding(horizontal = 14.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+        if (text.isBlank()) {
+            val transition = rememberInfiniteTransition(label = "personal-thinking")
+            val dot1 by transition.animateFloat(
+                initialValue = 0.28f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(tween(520, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+                label = "dot1",
+            )
+            val dot2 by transition.animateFloat(
+                initialValue = 0.28f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(tween(520, delayMillis = 150, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+                label = "dot2",
+            )
+            val dot3 by transition.animateFloat(
+                initialValue = 0.28f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(tween(520, delayMillis = 300, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+                label = "dot3",
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(vertical = 4.dp, horizontal = 2.dp),
             ) {
-                Box(Modifier.fillMaxWidth()) {
-                    Column(
+                listOf(dot1, dot2, dot3).forEach { a ->
+                    Box(
                         modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(top = 4.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
+                            .size(6.dp)
+                            .alpha(a)
+                            .clip(CircleShape)
+                            .background(palette.ink2),
+                    )
+                }
+            }
+        } else {
+            StaticMarkdown(content = text, tone = MarkdownTone.Answer)
+        }
+    }
+}
+
+@Composable
+private fun PersonalComposer(
+    text: String,
+    busy: Boolean,
+    hasHistory: Boolean,
+    palette: PersonalPalette,
+    onTextChange: (String) -> Unit,
+    onSend: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val canSend = text.isNotBlank()
+    val fade = remember(palette.bg) {
+        Brush.verticalGradient(0f to palette.bg.copy(alpha = 0f), 0.25f to palette.bg, 1f to palette.bg)
+    }
+    val sendInteraction = remember { MutableInteractionSource() }
+    val sendPressed by sendInteraction.collectIsPressedAsState()
+    val sendScale by animateFloatAsState(
+        targetValue = if (sendPressed && canSend) 0.90f else 1f,
+        animationSpec = tween(120),
+        label = "send-scale",
+    )
+    val sendBg by animateColorAsState(
+        targetValue = if (canSend) palette.ink else palette.neutralSoft,
+        animationSpec = tween(160),
+        label = "send-bg",
+    )
+    val sendTint by animateColorAsState(
+        targetValue = if (canSend) palette.bg else palette.ink3,
+        animationSpec = tween(160),
+        label = "send-tint",
+    )
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(fade)
+            .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
+            .padding(
+                start = PersonalSpace.ComposerInset,
+                end = PersonalSpace.ComposerInset,
+                top = 10.dp,
+                bottom = 6.dp,
+            ),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .personalFloatShadow(palette, PersonalShapes.Composer, elevation = 6.dp)
+                .clip(PersonalShapes.Composer)
+                .background(palette.surface)
+                .border(0.5.dp, palette.edge, PersonalShapes.Composer)
+                .heightIn(min = PersonalSize.Composer)
+                .padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(vertical = 8.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                if (text.isEmpty()) {
+                    Text(
+                        text = if (hasHistory) "继续聊，或交代一件任务…" else "和 Eta 聊聊，或交代一件任务…",
+                        style = PersonalType.Body,
+                        color = palette.ink3,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                BasicTextField(
+                    value = text,
+                    onValueChange = onTextChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    textStyle = PersonalType.Body.copy(
+                        color = palette.ink,
+                        textDirection = TextDirection.Content,
+                    ),
+                    cursorBrush = SolidColor(palette.accent),
+                    maxLines = 5,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                    keyboardActions = KeyboardActions(onSend = {
+                        if (canSend) onSend()
+                    }),
+                )
+            }
+
+            AnimatedContent(
+                targetState = busy && !canSend,
+                transitionSpec = {
+                    (fadeIn(tween(140)) + scaleIn(tween(140), initialScale = 0.85f)) togetherWith
+                        (fadeOut(tween(120)) + scaleOut(tween(120), targetScale = 0.85f))
+                },
+                label = "composer-action",
+            ) { showWorking ->
+                if (showWorking) {
+                    val pulseTransition = rememberInfiniteTransition(label = "composer-busy")
+                    val pulse by pulseTransition.animateFloat(
+                        initialValue = 0.45f,
+                        targetValue = 1f,
+                        animationSpec = infiniteRepeatable(tween(600), RepeatMode.Reverse),
+                        label = "composer-busy-alpha",
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(PersonalSize.IconButton)
+                            .clip(CircleShape)
+                            .background(palette.accentSoft),
+                        contentAlignment = Alignment.Center,
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(52.dp)
-                                .clip(CircleShape)
-                                .background(colors.primary.copy(alpha = 0.14f)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text("E", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = colors.primary)
-                        }
-                        Text(
-                            text = "Eta",
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = colors.onSurface,
-                            modifier = Modifier.padding(top = 8.dp),
+                                .size(12.dp)
+                                .alpha(pulse)
+                                .clip(RoundedCornerShape(3.dp))
+                                .background(palette.accent),
                         )
                     }
-                    Box(Modifier.align(Alignment.TopEnd)) {
-                        IconButton(onClick = onDismiss) {
-                            Icon(Icons.Rounded.Close, contentDescription = "关闭")
-                        }
-                    }
-                }
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .selectableGroup()
-                        .clip(CircleShape)
-                        .background(colors.surfaceContainer)
-                        .padding(3.dp),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    PersonalProfileTab.entries.forEach { tab ->
-                        val active = tab == selectedTab
-                        val ink = if (active) colors.onSurface else colors.onSurfaceVariantSummary
-                        Row(
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 40.dp)
-                                .then(
-                                    if (active) Modifier.shadow(2.dp, CircleShape).background(colors.surface, CircleShape)
-                                    else Modifier,
-                                )
-                                .clip(CircleShape)
-                                .selectable(selected = active, role = Role.Tab) { selectedTab = tab }
-                                .padding(horizontal = 6.dp),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(tab.icon, contentDescription = null, modifier = Modifier.size(16.dp), tint = ink)
-                            Text(tab.label, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = ink, maxLines = 1)
-                        }
-                    }
-                }
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 160.dp, max = 380.dp),
-                ) {
-                    when (selectedTab) {
-                        PersonalProfileTab.Tasks -> {
-                            if (tasks.isEmpty()) {
-                                Text(
-                                    text = "还没有委派过的后台任务",
-                                    fontSize = 13.sp,
-                                    color = colors.onSurfaceVariantSummary,
-                                    modifier = Modifier.align(Alignment.Center),
-                                )
-                            } else {
-                                LazyColumn(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
-                                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                                ) {
-                                    items(tasks.asReversed(), key = { it.id }) { task ->
-                                        PersonalTaskCard(task = task, onClick = { onTask(task) })
-                                    }
-                                }
-                            }
-                        }
-
-                        PersonalProfileTab.Memory -> {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .verticalScroll(rememberScrollState())
-                                    .padding(horizontal = 4.dp, vertical = 6.dp),
-                                verticalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    TextField(
-                                        value = newMemoryInput,
-                                        onValueChange = onNewMemoryInputChange,
-                                        label = "写入 MEMORY.md 长期偏好…",
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                    Button(onClick = onAddMemory) { Text("记住") }
-                                }
-                                Text(
-                                    text = memoryText.ifBlank { "MEMORY.md 暂无长期记忆条目" }.take(1600),
-                                    fontSize = 12.sp,
-                                    color = colors.onSurfaceVariantSummary,
-                                )
-                            }
-                        }
-
-                        PersonalProfileTab.Tools -> {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .verticalScroll(rememberScrollState())
-                                    .padding(horizontal = 4.dp, vertical = 6.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                PersonalAgentCoordinator.TOOLS.forEach { spec ->
-                                    Column(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .background(colors.surfaceContainer, RoundedCornerShape(12.dp))
-                                            .padding(12.dp),
-                                    ) {
-                                        Text(spec.name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurface)
-                                        Text(spec.description, fontSize = 12.sp, color = colors.onSurfaceVariantSummary)
-                                    }
-                                }
-                                if (summaryText.isNotBlank()) {
-                                    Text(
-                                        text = "会话摘要（已覆盖 $coveredCount 条）：${summaryText.take(300)}",
-                                        fontSize = 11.sp,
-                                        color = colors.onSurfaceVariantSummary,
-                                    )
-                                }
-                            }
-                        }
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(PersonalSize.IconButton)
+                            .scale(sendScale)
+                            .clip(CircleShape)
+                            .background(sendBg)
+                            .clickable(
+                                interactionSource = sendInteraction,
+                                indication = null,
+                                enabled = canSend,
+                                onClickLabel = "发送",
+                                role = Role.Button,
+                                onClick = onSend,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ArrowUpward,
+                            contentDescription = "发送",
+                            modifier = Modifier.size(20.dp),
+                            tint = sendTint,
+                        )
                     }
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun PersonalTaskCard(task: PersonalTask, onClick: () -> Unit) {
-    val colors = MiuixTheme.colorScheme
-    val tone = personalTaskTone(task, colors.primary)
-    val summary = task.result?.takeIf { it.isNotBlank() } ?: task.detail.ifBlank { task.goal }
-    val desc = remember(summary) { summary.lineSequence().firstOrNull().orEmpty() }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(colors.surfaceContainer)
-            .border(1.dp, colors.outline, RoundedCornerShape(16.dp))
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(14.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .background(tone.fill, RoundedCornerShape(12.dp)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(tone.icon, contentDescription = null, modifier = Modifier.size(19.dp), tint = tone.ink)
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(task.title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = colors.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (desc.isNotBlank() && desc != task.title) {
-                Text(desc, fontSize = 12.sp, color = colors.onSurfaceVariantSummary, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
-            if (task.status != "completed" && task.status != "failed") {
-                Text(personalTaskStatusLabel(task.status), fontSize = 12.sp, fontWeight = FontWeight.Medium, color = tone.ink)
-            }
-        }
-        Icon(Icons.Rounded.ChevronRight, contentDescription = null, modifier = Modifier.size(16.dp), tint = colors.onSurfaceVariantSummary)
-    }
-}
-
-@Composable
-private fun PersonalTaskSection(label: String, body: String) {
-    val colors = MiuixTheme.colorScheme
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(colors.surfaceContainer, RoundedCornerShape(14.dp))
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Text(label, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = colors.onSurfaceVariantSummary)
-        Text(body, fontSize = 13.sp, color = colors.onSurface)
     }
 }
