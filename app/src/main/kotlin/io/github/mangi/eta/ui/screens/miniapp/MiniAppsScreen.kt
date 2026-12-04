@@ -1,11 +1,19 @@
+/*
+ * Phase 8 (H2) MiniAppsScreen, aligned 1:1 with Mika MiniAppsScreen.kt & MiniAppScaffold.kt:
+ * - Top action GroupCard ("用 AI 创建小应用") + 4-column rounded icon grid with badges & long-press menu
+ * - Rich empty state & Create Mini App sheet with template chips, icon color picker, and LLM progress indicator
+ * - Full-screen WebView MiniAppRunnerScaffold with SQLite/KV/Feeds/Versions/Logs/AI Edit bindings
+ */
 package io.github.mangi.eta.ui.screens.miniapp
 
-import android.annotation.SuppressLint
-import android.webkit.JavascriptInterface
-import android.webkit.WebView
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,7 +24,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -24,19 +31,24 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.AutoFixHigh
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.RssFeed
-import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -46,58 +58,73 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import io.github.mangi.eta.BuildConfig
 import io.github.mangi.eta.R
-import io.github.mangi.eta.miniapp.AndroidMiniAppSqlDb
 import io.github.mangi.eta.miniapp.MiniAppLlmGenerator
 import io.github.mangi.eta.miniapp.MiniAppRecord
 import io.github.mangi.eta.miniapp.MiniAppStore
 import io.github.mangi.eta.miniapp.MiniAppStoreRegistry
-import io.github.mangi.eta.miniapp.MiniAppWebpageFetcher
 import kotlinx.coroutines.launch
-import org.json.JSONArray
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
-import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-private enum class MiniAppSheet { NONE, CREATE, FEEDS, VERSIONS, DATA, SOURCE }
+private const val GRID_COLUMNS = 4
 
 @Composable
 fun MiniAppsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val store = remember(context) { MiniAppStoreRegistry.get(context) }
     val state by store.state.collectAsState()
-    val scope = rememberCoroutineScope()
     val colors = MiuixTheme.colorScheme
+    val haptics = LocalHapticFeedback.current
+
     var openAppId by rememberSaveable { mutableStateOf<String?>(null) }
-    var activeSheet by rememberSaveable { mutableStateOf(MiniAppSheet.NONE) }
+    var openInitialSheet by remember { mutableStateOf(MiniAppRunnerSheet.NONE) }
+
+    var showCreateSheet by rememberSaveable { mutableStateOf(false) }
     var createName by rememberSaveable { mutableStateOf("") }
     var createPrompt by rememberSaveable { mutableStateOf("") }
-    var creating by remember { mutableStateOf(false) }
+    var createColorHex by rememberSaveable { mutableLongStateOf(MiniAppColorPalette.first()) }
+
+    var menuAppId by remember { mutableStateOf<String?>(null) }
+    var pendingDeleteApp by remember { mutableStateOf<MiniAppRecord?>(null) }
 
     val openApp = openAppId?.let { id -> state.apps.find { it.id == id } }
     if (openApp != null) {
-        BackHandler { openAppId = null }
-        MiniAppRunnerScaffold(openApp, store) { openAppId = null }
+        BackHandler {
+            openAppId = null
+            openInitialSheet = MiniAppRunnerSheet.NONE
+        }
+        MiniAppRunnerScaffold(
+            app = openApp,
+            store = store,
+            initialSheet = openInitialSheet,
+            onBack = {
+                openAppId = null
+                openInitialSheet = MiniAppRunnerSheet.NONE
+            },
+        )
         return
     }
 
@@ -105,180 +132,663 @@ fun MiniAppsScreen(onBack: () -> Unit) {
         topBar = {
             TopAppBar(
                 title = stringResource(R.string.route_mini_apps),
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.action_back)) } },
-                actions = { if (BuildConfig.DEBUG) IconButton(onClick = { store.seedDemoApp() }) { Icon(Icons.Rounded.AutoAwesome, contentDescription = "添加演示小应用") } },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = stringResource(R.string.action_back),
+                        )
+                    }
+                },
+                actions = {
+                    if (BuildConfig.DEBUG) {
+                        IconButton(onClick = { store.seedDemoApp() }) {
+                            Icon(
+                                imageVector = Icons.Rounded.AutoAwesome,
+                                contentDescription = "添加演示小应用",
+                            )
+                        }
+                    }
+                },
             )
         },
     ) { padding ->
         LazyVerticalGrid(
-            columns = GridCells.Fixed(4),
-            modifier = Modifier.fillMaxSize().padding(padding),
+            columns = GridCells.Fixed(GRID_COLUMNS),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding),
             contentPadding = PaddingValues(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item(span = { GridItemSpan(4) }) {
-                Card(Modifier.fillMaxWidth()) { ArrowPreference(title = "用 AI 创建小应用", summary = "一句话生成可运行单页工具，自带独立 SQLite、KV 与数据源", onClick = { activeSheet = MiniAppSheet.CREATE }) }
-            }
-            if (state.apps.isEmpty()) {
-                item(span = { GridItemSpan(4) }) { Text("还没有小应用。点击上方「用 AI 创建小应用」开始制作。", fontSize = 13.sp, color = colors.onSurfaceVariantSummary, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp)) }
-            } else {
-                items(state.apps, key = { it.id }) { app ->
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clip(RoundedCornerShape(14.dp)).clickable { openAppId = app.id }.padding(vertical = 6.dp, horizontal = 4.dp)) {
-                        Box(Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)).background(Color(app.colorHex)), contentAlignment = Alignment.Center) {
-                            Text(app.iconText, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            // 顶部主动作卡片（对标 Mika GroupCard + ListRow）
+            item(span = { GridItemSpan(GRID_COLUMNS) }) {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(role = Role.Button) { showCreateSheet = true }
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(RoundedCornerShape(9.dp))
+                                .background(colors.primaryContainer),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Add,
+                                contentDescription = null,
+                                tint = colors.primary,
+                                modifier = Modifier.size(20.dp),
+                            )
                         }
-                        Spacer(Modifier.height(6.dp))
-                        Text(app.name, fontSize = 12.sp, color = colors.onSurface, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = "用 AI 创建小应用",
+                                fontSize = 15.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = colors.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = "一句话生成单页工具，自带独立 SQLite、KV 与数据源",
+                                fontSize = 12.5.sp,
+                                lineHeight = 17.sp,
+                                color = colors.onSurfaceVariantSummary,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.Rounded.ChevronRight,
+                            contentDescription = null,
+                            tint = colors.onSurfaceVariantSummary,
+                            modifier = Modifier.size(18.dp),
+                        )
                     }
+                }
+            }
+
+            if (state.apps.isEmpty()) {
+                item(span = { GridItemSpan(GRID_COLUMNS) }) {
+                    MiniAppsEmptyState(
+                        onPickTemplate = { template ->
+                            createName = template.name
+                            createPrompt = template.prompt
+                            createColorHex = template.colorHex
+                            showCreateSheet = true
+                        },
+                    )
+                }
+            } else {
+                item(span = { GridItemSpan(GRID_COLUMNS) }) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 6.dp, start = 4.dp, end = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = "全部小应用 (${state.apps.size})",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = colors.onSurfaceVariantSummary,
+                        )
+                        Text(
+                            text = "长按图标可管理",
+                            fontSize = 12.sp,
+                            color = colors.onSurfaceVariantSummary,
+                        )
+                    }
+                }
+
+                items(state.apps, key = { it.id }) { app ->
+                    MiniAppGridTile(
+                        app = app,
+                        onClick = {
+                            openInitialSheet = MiniAppRunnerSheet.NONE
+                            openAppId = app.id
+                        },
+                        onLongClick = {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            menuAppId = app.id
+                        },
+                    )
                 }
             }
         }
     }
 
-    if (activeSheet == MiniAppSheet.CREATE) {
-        MikaBottomSheet(onDismiss = { activeSheet = MiniAppSheet.NONE }) {
-            Text("用 AI 创建小应用", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-            TextField(value = createName, onValueChange = { createName = it }, label = "应用名称（如：喝水打卡）", modifier = Modifier.fillMaxWidth())
-            TextField(value = createPrompt, onValueChange = { createPrompt = it }, label = "描述你想要的功能和界面…", modifier = Modifier.fillMaxWidth())
-            Button(
-                onClick = {
-                    if (createName.isBlank() || creating) return@Button
-                    creating = true
-                    scope.launch {
-                        val html = MiniAppLlmGenerator.generateHtml(createName.trim(), createPrompt.trim())
-                        val created = store.createApp(createName.trim(), createPrompt.trim(), html)
-                        creating = false; createName = ""; createPrompt = ""; activeSheet = MiniAppSheet.NONE; openAppId = created.id
-                    }
-                },
-                enabled = createName.isNotBlank() && !creating, colors = ButtonDefaults.buttonColorsPrimary(), modifier = Modifier.fillMaxWidth(),
-            ) { Text(if (creating) "AI 正在生成…" else "生成并打开") }
-        }
-    }
-}
-
-@SuppressLint("SetJavaScriptEnabled")
-@Composable
-private fun MiniAppRunnerScaffold(app: MiniAppRecord, store: MiniAppStore, onBack: () -> Unit) {
-    val scope = rememberCoroutineScope()
-    val colors = MiuixTheme.colorScheme
-    val sqlDb = remember(app.id) { AndroidMiniAppSqlDb(store.sqlDbFile(app.id)) }
-    DisposableEffect(sqlDb) { onDispose { sqlDb.close() } }
-    var sheet by remember { mutableStateOf(MiniAppSheet.NONE) }
-    var feedTarget by remember { mutableStateOf("") }
-    var feedKind by remember { mutableStateOf("webpage") }
-    var sourceDraft by remember(app.id, app.activeVersion) { mutableStateOf(app.currentHtml()) }
-    var sqlInput by remember { mutableStateOf("SELECT sqlite_version();") }
-    var sqlOutput by remember { mutableStateOf("") }
-    var webViewRef by remember { mutableStateOf<WebView?>(null) }
-
-    val jsBridge = remember(app.id, sqlDb) {
-        object {
-            @JavascriptInterface fun getKv(key: String): String = store.state.value.apps.find { it.id == app.id }?.kv?.get(key).orEmpty()
-            @JavascriptInterface fun setKv(key: String, value: String) = store.setKv(app.id, key, value)
-            @JavascriptInterface fun deleteKv(key: String) = store.deleteKv(app.id, key)
-            @JavascriptInterface fun sqlExec(sql: String): String = sqlDb.exec(sql)
-            @JavascriptInterface fun sqlQuery(sql: String): String = sqlDb.queryJson(sql)
-            @JavascriptInterface fun appendLog(line: String) = store.appendLog(app.id, line)
-            @JavascriptInterface fun getLogsJson(): String = JSONArray(store.state.value.apps.find { it.id == app.id }?.logs.orEmpty()).toString()
-        }
-    }
-
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = "${app.name} · v${app.activeVersion}",
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "返回") } },
-                actions = {
-                    IconButton(onClick = { sheet = MiniAppSheet.FEEDS }) { Icon(Icons.Rounded.RssFeed, contentDescription = "数据源") }
-                    IconButton(onClick = { sheet = MiniAppSheet.VERSIONS }) { Icon(Icons.Rounded.History, contentDescription = "版本与回滚") }
-                    IconButton(onClick = { sheet = MiniAppSheet.DATA }) { Icon(Icons.Rounded.Storage, contentDescription = "数据与日志") }
-                    IconButton(onClick = { sheet = MiniAppSheet.SOURCE }) { Icon(Icons.Rounded.Code, contentDescription = "源码") }
-                },
-            )
-        },
-    ) { padding ->
-        val html = app.currentHtml()
-        AndroidView(
-            modifier = Modifier.fillMaxSize().padding(padding),
-            factory = { ctx ->
-                WebView(ctx).apply {
-                    settings.javaScriptEnabled = true; settings.domStorageEnabled = true
-                    addJavascriptInterface(jsBridge, "EtaMiniApp")
-                    loadDataWithBaseURL("https://eta.miniapp/${app.id}/", html, "text/html", "UTF-8", null)
-                    tag = html.hashCode(); webViewRef = this
-                }
+    if (showCreateSheet) {
+        MiniAppCreateSheet(
+            name = createName,
+            prompt = createPrompt,
+            colorHex = createColorHex,
+            store = store,
+            onNameChange = { createName = it },
+            onPromptChange = { createPrompt = it },
+            onColorChange = { createColorHex = it },
+            onCreated = { created ->
+                createName = ""
+                createPrompt = ""
+                createColorHex = MiniAppColorPalette.first()
+                showCreateSheet = false
+                openInitialSheet = MiniAppRunnerSheet.NONE
+                openAppId = created.id
             },
-            update = { wv -> val h = html.hashCode(); if (wv.tag != h) { wv.tag = h; wv.loadDataWithBaseURL("https://eta.miniapp/${app.id}/", html, "text/html", "UTF-8", null) } },
+            onDismiss = { showCreateSheet = false },
         )
     }
 
-    when (sheet) {
-        MiniAppSheet.FEEDS -> MikaBottomSheet(onDismiss = { sheet = MiniAppSheet.NONE }) {
-            Text("数据源 Feeds", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(text = if (feedKind == "webpage") "[网页抓取]" else "网页抓取", onClick = { feedKind = "webpage" })
-                TextButton(text = if (feedKind == "notification") "[通知路由]" else "通知路由", onClick = { feedKind = "notification" })
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                TextField(value = feedTarget, onValueChange = { feedTarget = it }, label = if (feedKind == "webpage") "输入网页 URL…" else "包名关键词或 *", modifier = Modifier.weight(1f))
-                Button(onClick = { store.addFeed(app.id, feedKind, feedTarget); feedTarget = "" }) { Text("添加") }
-            }
-            app.feeds.forEach { feed ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("${feed.kind}: ${feed.target}", fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                        if (feed.lastPayload.isNotBlank()) Text(feed.lastPayload.take(80), fontSize = 11.sp, color = colors.onSurfaceVariantSummary, maxLines = 2)
-                    }
-                    if (feed.kind == "webpage") TextButton(text = "立即拉取", onClick = { scope.launch { val t = MiniAppWebpageFetcher.fetch(feed.target).getOrElse { "失败：${it.message}" }; store.recordFeedPayload(app.id, feed.id, t) } })
-                }
-            }
-        }
-        MiniAppSheet.VERSIONS -> MikaBottomSheet(onDismiss = { sheet = MiniAppSheet.NONE }) {
-            Text("版本历史与回滚", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-            app.versions.asReversed().forEach { v ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("v${v.version} · ${v.note}" + if (v.version == app.activeVersion) "（当前）" else "", fontSize = 13.sp)
-                    if (v.version != app.activeVersion) TextButton(text = "回滚", onClick = { store.rollbackVersion(app.id, v.version) })
-                }
-            }
-            TextButton(text = "删除这个小应用", onClick = { sheet = MiniAppSheet.NONE; store.deleteApp(app.id); onBack() })
-        }
-        MiniAppSheet.DATA -> MikaBottomSheet(onDismiss = { sheet = MiniAppSheet.NONE }) {
-            Text("独立 SQLite / KV / 日志", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                TextField(value = sqlInput, onValueChange = { sqlInput = it }, label = "SQL 查询", modifier = Modifier.weight(1f))
-                Button(onClick = { sqlOutput = sqlDb.queryJson(sqlInput) }) { Text("执行") }
-            }
-            if (sqlOutput.isNotBlank()) Text(sqlOutput.take(300), fontSize = 11.sp, color = colors.onSurfaceVariantSummary)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("KV 条目 (${app.kv.size})", fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                if (app.kvUndoStack.isNotEmpty()) TextButton(text = "撤销上次 KV 变更", onClick = { store.undoLastKv(app.id); webViewRef?.reload() })
-            }
-            app.kv.entries.take(8).forEach { (k, v) -> Text("$k = $v", fontSize = 12.sp, color = colors.onSurfaceVariantSummary) }
-            Text("运行日志 (${app.logs.size})", fontSize = 13.sp, fontWeight = FontWeight.Medium)
-            app.logs.takeLast(8).forEach { Text("• $it", fontSize = 11.sp, color = colors.onSurfaceVariantSummary) }
-        }
-        MiniAppSheet.SOURCE -> MikaBottomSheet(onDismiss = { sheet = MiniAppSheet.NONE }) {
-            Text("HTML 源码热编辑", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-            TextField(value = sourceDraft, onValueChange = { sourceDraft = it }, label = "单文件 HTML + JS", modifier = Modifier.fillMaxWidth().heightIn(min = 180.dp, max = 300.dp))
-            Button(onClick = { store.publishVersion(app.id, sourceDraft, "手动编辑发布"); sheet = MiniAppSheet.NONE }, colors = ButtonDefaults.buttonColorsPrimary(), modifier = Modifier.fillMaxWidth()) { Text("发布新版本并刷新") }
-        }
-        else -> Unit
+    val menuApp = menuAppId?.let { id -> state.apps.find { it.id == id } }
+    if (menuApp != null) {
+        MiniAppTileActionSheet(
+            app = menuApp,
+            onOpen = {
+                menuAppId = null
+                openInitialSheet = MiniAppRunnerSheet.NONE
+                openAppId = menuApp.id
+            },
+            onAiEdit = {
+                menuAppId = null
+                openInitialSheet = MiniAppRunnerSheet.AI_EDIT
+                openAppId = menuApp.id
+            },
+            onFeeds = {
+                menuAppId = null
+                openInitialSheet = MiniAppRunnerSheet.FEEDS
+                openAppId = menuApp.id
+            },
+            onVersions = {
+                menuAppId = null
+                openInitialSheet = MiniAppRunnerSheet.VERSIONS
+                openAppId = menuApp.id
+            },
+            onDelete = {
+                menuAppId = null
+                pendingDeleteApp = menuApp
+            },
+            onDismiss = { menuAppId = null },
+        )
+    }
+
+    pendingDeleteApp?.let { target ->
+        MiniAppConfirmDialog(
+            title = "删除「${target.name}」？",
+            message = "删除后将移除该小应用的所有版本与 KV 记录，此操作不可撤销。",
+            confirmLabel = "删除",
+            destructive = true,
+            onConfirm = {
+                store.deleteApp(target.id)
+                pendingDeleteApp = null
+                Toast.makeText(context, "已删除「${target.name}」", Toast.LENGTH_SHORT).show()
+            },
+            onDismiss = { pendingDeleteApp = null },
+        )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun MiniAppGridTile(
+    app: MiniAppRecord,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .combinedClickable(
+                role = Role.Button,
+                onClickLabel = app.name,
+                onClick = onClick,
+                onLongClickLabel = "管理 ${app.name}",
+                onLongClick = onLongClick,
+            )
+            .padding(vertical = 8.dp, horizontal = 2.dp),
+    ) {
+        MiniAppIcon(
+            letter = app.iconText,
+            colorHex = app.colorHex,
+            size = MiniAppIconSize,
+            badgeText = if (app.activeVersion > 1) "v${app.activeVersion}" else null,
+            showFeedDot = app.feeds.isNotEmpty(),
+        )
+        Text(
+            text = app.name,
+            fontSize = 12.sp,
+            lineHeight = 17.sp,
+            color = colors.onSurface,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 2.dp),
+        )
     }
 }
 
 @Composable
-private fun MikaBottomSheet(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+private fun MiniAppsEmptyState(
+    onPickTemplate: (MiniAppTemplate) -> Unit,
+) {
     val colors = MiuixTheme.colorScheme
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Box(Modifier.fillMaxSize().clickable(onClick = onDismiss), contentAlignment = Alignment.BottomCenter) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(52.dp)
+                .clip(RoundedCornerShape(15.dp))
+                .background(colors.surfaceContainerHigh),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Apps,
+                contentDescription = null,
+                tint = colors.onSurfaceVariantSummary,
+                modifier = Modifier.size(26.dp),
+            )
+        }
+        Text(
+            text = "还没有小应用",
+            fontSize = 15.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = colors.onSurface,
+        )
+        Text(
+            text = "点击上方「用 AI 创建小应用」，或直接从下方模板快速开始。",
+            fontSize = 12.5.sp,
+            lineHeight = 18.sp,
+            color = colors.onSurfaceVariantSummary,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 20.dp),
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(top = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            MiniAppTemplates.forEach { tpl ->
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(colors.surfaceContainerHigh)
+                        .clickable(role = Role.Button) { onPickTemplate(tpl) }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .clip(CircleShape)
+                            .background(Color(tpl.colorHex)),
+                    )
+                    Text(
+                        text = tpl.name,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = colors.onSurface,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiniAppCreateSheet(
+    name: String,
+    prompt: String,
+    colorHex: Long,
+    store: MiniAppStore,
+    onNameChange: (String) -> Unit,
+    onPromptChange: (String) -> Unit,
+    onColorChange: (Long) -> Unit,
+    onCreated: (MiniAppRecord) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    val colors = MiuixTheme.colorScheme
+    var creating by remember { mutableStateOf(false) }
+
+    MiniAppBottomSheet(
+        title = "用 AI 创建小应用",
+        subtitle = "选择模板或自由描述，由 Eta 自动生成单页应用",
+        onDismiss = { if (!creating) onDismiss() },
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            // 实时图标预览
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(colors.surfaceContainerHigh)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                MiniAppIcon(
+                    letter = name.trim().take(1).ifEmpty { "应" },
+                    colorHex = colorHex,
+                    size = 42.dp,
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = name.trim().ifEmpty { "新小应用" },
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = prompt.trim().ifEmpty { "自带独立 SQLite、KV 存储与数据源能力" },
+                        fontSize = 12.sp,
+                        color = colors.onSurfaceVariantSummary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+
+            // 模板快捷芯片
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = "模板快捷填入",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = colors.onSurfaceVariantSummary,
+                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    MiniAppTemplates.forEach { tpl ->
+                        val selected = name.trim() == tpl.name
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (selected) colors.primaryContainer else colors.surfaceContainerHigh)
+                                .clickable(enabled = !creating, role = Role.Button) {
+                                    onNameChange(tpl.name)
+                                    onPromptChange(tpl.prompt)
+                                    onColorChange(tpl.colorHex)
+                                }
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(tpl.colorHex)),
+                            )
+                            Text(
+                                text = tpl.name,
+                                fontSize = 12.sp,
+                                fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                                color = if (selected) colors.primary else colors.onSurface,
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 图标配色选择
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                MiniAppColorPalette.forEach { hex ->
+                    val active = hex == colorHex
+                    Box(
+                        modifier = Modifier
+                            .size(30.dp)
+                            .clip(CircleShape)
+                            .background(Color(hex))
+                            .border(
+                                width = if (active) 2.dp else 0.dp,
+                                color = if (active) colors.onSurface else Color.Transparent,
+                                shape = CircleShape,
+                            )
+                            .clickable(enabled = !creating, role = Role.RadioButton) {
+                                onColorChange(hex)
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (active) {
+                            Icon(
+                                imageVector = Icons.Rounded.Check,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    }
+                }
+            }
+
+            TextField(
+                value = name,
+                onValueChange = { if (!creating) onNameChange(it) },
+                label = "应用名称（如：喝水打卡、汇率换算）",
+                modifier = Modifier.fillMaxWidth(),
+            )
+            TextField(
+                value = prompt,
+                onValueChange = { if (!creating) onPromptChange(it) },
+                label = "描述你想要的功能、界面风格与交互…",
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 88.dp, max = 160.dp),
+            )
+
+            // LLM 生成进度态
+            if (creating) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(colors.primaryContainer.copy(alpha = 0.55f))
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    InfiniteProgressIndicator(size = 18.dp)
+                    Text(
+                        text = "Eta 正在生成 HTML 界面、样式与交互逻辑…",
+                        fontSize = 12.5.sp,
+                        color = colors.onSurface,
+                    )
+                }
+            }
+
+            Button(
+                onClick = {
+                    val cleanName = name.trim()
+                    val cleanPrompt = prompt.trim()
+                    if (cleanName.isEmpty() || creating) return@Button
+                    creating = true
+                    scope.launch {
+                        val html = MiniAppLlmGenerator.generateHtml(cleanName, cleanPrompt)
+                        val created = store.createApp(cleanName, cleanPrompt, html, colorHex)
+                        creating = false
+                        onCreated(created)
+                    }
+                },
+                enabled = name.isNotBlank() && !creating,
+                colors = ButtonDefaults.buttonColorsPrimary(),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(if (creating) "AI 正在生成…" else "生成并打开")
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiniAppTileActionSheet(
+    app: MiniAppRecord,
+    onOpen: () -> Unit,
+    onAiEdit: () -> Unit,
+    onFeeds: () -> Unit,
+    onVersions: () -> Unit,
+    onDelete: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    MiniAppBottomSheet(
+        title = app.name,
+        subtitle = "第 ${app.activeVersion} 版 · ${app.feeds.size} 个数据源 · ${app.kv.size} 条 KV",
+        onDismiss = onDismiss,
+    ) {
+        // 顶部摘要卡片（对标 Mika MiniAppCardView）
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(colors.surfaceContainerHigh)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            MiniAppIcon(
+                letter = app.iconText,
+                colorHex = app.colorHex,
+                size = MiniAppCardIconSize,
+            )
             Column(
-                Modifier.fillMaxWidth().heightIn(max = 560.dp).clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
-                    .background(colors.surface).clickable(enabled = false, onClick = {}).verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 18.dp).navigationBarsPadding(),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) { content() }
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = app.name,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = colors.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = app.description.ifBlank { "Eta 小应用" },
+                    fontSize = 12.sp,
+                    color = colors.onSurfaceVariantSummary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+
+        TileActionRow(
+            icon = Icons.AutoMirrored.Rounded.OpenInNew,
+            label = "打开小应用",
+            onClick = onOpen,
+        )
+        HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = colors.dividerLine)
+        TileActionRow(
+            icon = Icons.Rounded.AutoFixHigh,
+            label = "AI 迭代修改",
+            onClick = onAiEdit,
+        )
+        HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = colors.dividerLine)
+        TileActionRow(
+            icon = Icons.Rounded.RssFeed,
+            label = "管理数据来源",
+            trailing = if (app.feeds.isNotEmpty()) "${app.feeds.size}" else null,
+            onClick = onFeeds,
+        )
+        HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = colors.dividerLine)
+        TileActionRow(
+            icon = Icons.Rounded.History,
+            label = "版本历史与回滚",
+            trailing = "v${app.activeVersion}",
+            onClick = onVersions,
+        )
+        HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = colors.dividerLine)
+        TileActionRow(
+            icon = Icons.Rounded.DeleteOutline,
+            label = "删除小应用",
+            destructive = true,
+            onClick = onDelete,
+        )
+        Spacer(Modifier.height(4.dp))
+    }
+}
+
+@Composable
+private fun TileActionRow(
+    icon: ImageVector,
+    label: String,
+    trailing: String? = null,
+    destructive: Boolean = false,
+    onClick: () -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    val tint = if (destructive) colors.error else colors.onSurface
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(20.dp),
+        )
+        Text(
+            text = label,
+            fontSize = 15.sp,
+            color = tint,
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (!trailing.isNullOrBlank()) {
+            Text(
+                text = trailing,
+                fontSize = 13.sp,
+                color = colors.onSurfaceVariantSummary,
+            )
         }
     }
 }
