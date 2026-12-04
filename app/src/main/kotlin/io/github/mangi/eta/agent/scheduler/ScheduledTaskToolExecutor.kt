@@ -4,6 +4,7 @@ import android.content.Context
 import io.github.mangi.eta.agent.model.provider.AgentModelClient
 import io.github.mangi.eta.data.model.ScheduledTask
 import io.github.mangi.eta.data.model.ScheduledTaskCapabilities
+import io.github.mangi.eta.data.model.ScheduledTaskConditionNotify
 import io.github.mangi.eta.data.model.ScheduledTaskDeliveryMode
 import io.github.mangi.eta.data.model.ScheduledTaskSchedule
 import io.github.mangi.eta.data.model.ScheduledTaskSessionMode
@@ -53,10 +54,20 @@ internal class ScheduledTaskToolExecutor(
         return when (call.name) {
             ScheduledTaskToolCatalog.TOOL_UPDATE_MEMO -> {
                 val content = args.optString("content", "")
+                val trimmedContent = content.trim().take(ScheduledTask.MAX_MEMO_CHARS)
                 val saved = runBlocking {
+                    val existing = ScheduledTaskRepository.getTask(ctx.taskId, appContext)
+                        ?: return@runBlocking false
+                    val existingTrimmed = existing.memo.trim()
+                    val memoToSave = if (existingTrimmed.startsWith("{\"_eta_cond_v1\":")) {
+                        val snapshot = ScheduledTaskConditionChecker.parseMemo(existing.memo)
+                        ScheduledTaskConditionChecker.encodeMemo(snapshot.copy(userMemo = trimmedContent))
+                    } else {
+                        trimmedContent
+                    }
                     ScheduledTaskRepository.updateMemo(
                         taskId = ctx.taskId,
-                        memo = content,
+                        memo = memoToSave,
                         context = appContext,
                     )
                 }
@@ -65,7 +76,7 @@ internal class ScheduledTaskToolExecutor(
                 } else {
                     okJson(
                         JSONObject()
-                            .put("saved_chars", content.trim().take(ScheduledTask.MAX_MEMO_CHARS).length)
+                            .put("saved_chars", trimmedContent.length)
                             .put("message", "任务小记事本已更新")
                     )
                 }
@@ -179,8 +190,9 @@ internal class ScheduledTaskToolExecutor(
 
         val nowMs = System.currentTimeMillis()
         val hasSchedulePatch = args.has("trigger_kind") || args.has("hour") || args.has("minute") ||
-            args.has("days_of_week") || args.has("interval_minutes") || args.has("delay_minutes") ||
-            args.has("trigger_at") || args.has("cron")
+            args.has("daily_times") || args.has("days_of_week") || args.has("interval_minutes") ||
+            args.has("delay_minutes") || args.has("trigger_at") || args.has("cron") ||
+            args.has("condition_goal") || args.has("condition_notify") || args.has("condition_cooldown_minutes")
         val schedule = if (hasSchedulePatch) {
             val parsed = parseScheduleFromArgs(args, base = existing.schedule, nowMs = nowMs)
                 ?: return errorJson("INVALID_SCHEDULE", "排期参数无效")
@@ -266,8 +278,28 @@ internal class ScheduledTaskToolExecutor(
         } else {
             base.kind
         }
-        val hour = if (args.has("hour")) args.optInt("hour", base.hour) else base.hour
-        val minute = if (args.has("minute")) args.optInt("minute", base.minute) else base.minute
+        val dailyTimes = if (args.has("daily_times")) {
+            val arr = args.optJSONArray("daily_times") ?: return null
+            val rawList = buildList {
+                for (i in 0 until arr.length()) {
+                    val item = arr.optString(i, "").trim()
+                    if (item.isNotEmpty()) add(item)
+                }
+            }
+            if (rawList.isEmpty()) {
+                emptyList()
+            } else {
+                val parsedTimes = ScheduledTaskScheduleCalculator.parseDailyTimesStrict(rawList) ?: return null
+                ScheduledTaskScheduleCalculator.normalizedDailyTimeStrings(parsedTimes)
+            }
+        } else {
+            base.dailyTimes
+        }
+        val firstDailySlot = if (dailyTimes.isNotEmpty()) {
+            ScheduledTaskScheduleCalculator.parseDailyTimesStrict(dailyTimes)?.firstOrNull()
+        } else null
+        val hour = if (args.has("hour")) args.optInt("hour", base.hour) else (firstDailySlot?.hour ?: base.hour)
+        val minute = if (args.has("minute")) args.optInt("minute", base.minute) else (firstDailySlot?.minute ?: base.minute)
         val daysOfWeek = if (args.has("days_of_week")) {
             val arr = args.optJSONArray("days_of_week") ?: return null
             buildSet {
@@ -289,6 +321,21 @@ internal class ScheduledTaskToolExecutor(
         } else {
             base.cronExpression
         }
+        val conditionGoal = if (args.has("condition_goal")) {
+            args.optString("condition_goal", "").trim()
+        } else {
+            base.conditionGoal
+        }
+        val conditionNotify = if (args.has("condition_notify")) {
+            ScheduledTaskConditionNotify.fromWireValue(args.optString("condition_notify").trim().lowercase())
+        } else {
+            base.conditionNotify
+        }
+        val conditionCooldownMinutes = if (args.has("condition_cooldown_minutes")) {
+            args.optInt("condition_cooldown_minutes", base.conditionCooldownMinutes)
+        } else {
+            base.conditionCooldownMinutes
+        }
         val triggerAt = when {
             args.has("delay_minutes") -> {
                 val delay = args.optInt("delay_minutes", -1)
@@ -306,9 +353,13 @@ internal class ScheduledTaskToolExecutor(
             triggerAtEpochMs = triggerAt,
             hour = hour,
             minute = minute,
+            dailyTimes = dailyTimes,
             daysOfWeek = daysOfWeek,
             intervalMinutes = intervalMinutes,
             cronExpression = cronExpression,
+            conditionGoal = conditionGoal,
+            conditionNotify = conditionNotify,
+            conditionCooldownMinutes = conditionCooldownMinutes,
         )
     }
 

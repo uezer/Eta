@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
@@ -46,6 +47,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -88,6 +90,7 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.NumberPicker
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import top.yukonga.miuix.kmp.glass.GlassDialog
@@ -97,7 +100,11 @@ import top.yukonga.miuix.kmp.icon.glass.Ok
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.ZoneId
 import java.util.UUID
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -710,23 +717,74 @@ internal fun ScheduledTaskEditorScreen(
                         }
                     }
                     ScheduledTaskTriggerKind.INTERVAL -> {
-                        QuickOptionPillsRow(
-                            title = stringResource(R.string.scheduled_editor_interval_label),
-                            options = intervalChoices.map { it to ScheduledTaskScheduleCalculator.formatInterval(it) },
-                            selected = intervalMinutes,
-                            onSelect = { intervalMinutes = it },
-                        )
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            QuickOptionPillsRow(
+                                title = stringResource(R.string.scheduled_editor_interval_label),
+                                options = intervalChoices.map { it to ScheduledTaskScheduleCalculator.formatInterval(it) },
+                                selected = intervalMinutes,
+                                onSelect = { intervalMinutes = it },
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp)
+                                    .padding(bottom = 12.dp),
+                            ) {
+                                CustomMinutesTextField(
+                                    label = "自定义间隔（分钟，${ScheduledTaskScheduleCalculator.MIN_INTERVAL_MINUTES}–${ScheduledTaskScheduleCalculator.MAX_INTERVAL_MINUTES}）",
+                                    minutes = intervalMinutes,
+                                    onMinutesChange = { intervalMinutes = it },
+                                )
+                            }
+                        }
                     }
                     ScheduledTaskTriggerKind.ONCE -> {
-                        QuickOptionPillsRow(
-                            title = stringResource(R.string.scheduled_editor_once_delay_label),
-                            options = onceDelayOptions,
-                            selected = onceDelayMinutes,
-                            onSelect = { mins ->
-                                onceDelayMinutes = mins
-                                onceTriggerAtMs = System.currentTimeMillis() + mins * 60_000L
-                            },
-                        )
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            QuickOptionPillsRow(
+                                title = stringResource(R.string.scheduled_editor_once_delay_label),
+                                options = onceDelayOptions,
+                                selected = onceDelayMinutes,
+                                onSelect = { mins ->
+                                    onceDelayMinutes = mins
+                                    onceTriggerAtMs = System.currentTimeMillis() + mins * 60_000L
+                                },
+                            )
+                            if (onceTriggerAtMs <= previewNowMs) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp)
+                                        .padding(bottom = 12.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(MiuixTheme.colorScheme.error.copy(alpha = 0.10f))
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(
+                                        text = "所选触发时间已过，请调整为未来时间",
+                                        fontSize = 12.sp,
+                                        lineHeight = 17.sp,
+                                        color = MiuixTheme.colorScheme.error,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    TextButton(
+                                        text = "改为明天",
+                                        onClick = {
+                                            val zone = ZoneId.systemDefault()
+                                            val targetTime = Instant.ofEpochMilli(onceTriggerAtMs)
+                                                .atZone(zone)
+                                                .toLocalTime()
+                                            val tomorrow = LocalDate.now(zone).plusDays(1)
+                                            onceTriggerAtMs = LocalDateTime.of(tomorrow, targetTime)
+                                                .atZone(zone)
+                                                .toInstant()
+                                                .toEpochMilli()
+                                        },
+                                    )
+                                }
+                            }
+                        }
                     }
                     ScheduledTaskTriggerKind.CRON -> {
                         Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
@@ -739,12 +797,26 @@ internal fun ScheduledTaskEditorScreen(
                         }
                     }
                     ScheduledTaskTriggerKind.CONDITION -> {
-                        QuickOptionPillsRow(
-                            title = stringResource(R.string.scheduled_editor_condition_interval_label),
-                            options = intervalChoices.map { it to ScheduledTaskScheduleCalculator.formatInterval(it) },
-                            selected = intervalMinutes,
-                            onSelect = { intervalMinutes = it },
-                        )
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            QuickOptionPillsRow(
+                                title = stringResource(R.string.scheduled_editor_condition_interval_label),
+                                options = intervalChoices.map { it to ScheduledTaskScheduleCalculator.formatInterval(it) },
+                                selected = intervalMinutes,
+                                onSelect = { intervalMinutes = it },
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp)
+                                    .padding(bottom = 12.dp),
+                            ) {
+                                CustomMinutesTextField(
+                                    label = "自定义检查间隔（分钟，${ScheduledTaskScheduleCalculator.MIN_INTERVAL_MINUTES}–${ScheduledTaskScheduleCalculator.MAX_INTERVAL_MINUTES}）",
+                                    minutes = intervalMinutes,
+                                    onMinutesChange = { intervalMinutes = it },
+                                )
+                            }
+                        }
                     }
                 }
                 if (triggerKind == ScheduledTaskTriggerKind.CONDITION || triggerKind != ScheduledTaskTriggerKind.ONCE) {
@@ -1131,7 +1203,47 @@ private fun ConditionRuleEditorSection(
                 }
             }
         }
+        CustomMinutesTextField(
+            label = "自定义冷却时间（分钟，0 表示不限）",
+            minutes = cooldownMinutes,
+            onMinutesChange = onCooldownMinutesChange,
+        )
     }
+}
+
+@Composable
+private fun CustomMinutesTextField(
+    label: String,
+    minutes: Int,
+    onMinutesChange: (Int) -> Unit,
+) {
+    val fieldState = remember { TextFieldState(minutes.toString()) }
+    LaunchedEffect(minutes) {
+        val currentText = fieldState.text.toString().trim()
+        val parsed = currentText.toIntOrNull()
+        if (parsed != minutes && !(currentText.isEmpty() && minutes == 0)) {
+            fieldState.setTextAndPlaceCursorAtEnd(minutes.toString())
+        }
+    }
+    LaunchedEffect(fieldState.text) {
+        val raw = fieldState.text.toString().trim()
+        if (raw.isEmpty()) {
+            if (minutes != 0) onMinutesChange(0)
+        } else {
+            val parsed = raw.toIntOrNull()
+            if (parsed != null && parsed >= 0 && parsed != minutes) {
+                onMinutesChange(parsed)
+            }
+        }
+    }
+    TextField(
+        state = fieldState,
+        lineLimits = TextFieldLineLimits.SingleLine,
+        inputTransformation = InputTransformation.maxLengthTrim(6),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        label = label,
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 @Composable

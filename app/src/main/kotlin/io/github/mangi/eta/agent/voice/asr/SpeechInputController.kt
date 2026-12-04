@@ -108,7 +108,12 @@ internal class SpeechInputController(
         job = scope.launch(Dispatchers.Main.immediate) {
             try {
                 val rawConfig = settings ?: loadSettings()
-                if (!rawConfig.recognitionEnabled) return@launch
+                if (!rawConfig.recognitionEnabled) {
+                    if (generation == session) {
+                        mutableState.value = SpeechInputState()
+                    }
+                    return@launch
+                }
                 lease = SpeechAudioLease(context) { cancel() }.also { it.acquire(playback = false) }
                 val rawSecrets = credentials ?: loadCredentials()
                 val (initialConfig, initialSecrets) = SpeechSettingsRepository.resolveDeepSeekFallback(rawConfig, rawSecrets)

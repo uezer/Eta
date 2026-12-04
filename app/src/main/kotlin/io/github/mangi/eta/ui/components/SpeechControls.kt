@@ -1,9 +1,13 @@
 package io.github.mangi.eta.ui.components
 
 import android.Manifest
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -108,6 +112,7 @@ import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -159,13 +164,58 @@ internal fun rememberSpeechInput(
     return controller
 }
 
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
 @Composable
 internal fun rememberSpeechPermission(onGranted: () -> Unit): () -> Unit {
     val context = LocalContext.current
     val deniedMessage = stringResource(R.string.speech_mic_permission)
     val action by rememberUpdatedState(onGranted)
+    var showSettingsGuide by remember { mutableStateOf(false) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) action() else Toast.makeText(context, deniedMessage, Toast.LENGTH_SHORT).show()
+        if (granted) {
+            action()
+        } else {
+            val activity = context.findActivity()
+            val permanentlyDenied = activity != null &&
+                !activity.shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO)
+            if (permanentlyDenied) {
+                showSettingsGuide = true
+            } else {
+                Toast.makeText(context, deniedMessage, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+    if (showSettingsGuide) {
+        GlassDialog(
+            show = true,
+            backdrop = currentGlassOverlayBackdrop(),
+            title = stringResource(R.string.speech_mic_permission),
+            summary = "麦克风权限已被永久拒绝，请前往系统应用设置手动开启录音权限后再使用语音输入。",
+            onDismissRequest = { showSettingsGuide = false },
+        ) {
+            DialogActions(
+                confirmText = "去设置",
+                onCancel = { showSettingsGuide = false },
+                onConfirm = {
+                    showSettingsGuide = false
+                    runCatching {
+                        context.startActivity(
+                            Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.fromParts("package", context.packageName, null),
+                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        )
+                    }.onFailure {
+                        Toast.makeText(context, deniedMessage, Toast.LENGTH_SHORT).show()
+                    }
+                },
+            )
+        }
     }
     return {
         if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {

@@ -1,11 +1,15 @@
 package io.github.mangi.eta.ui.screens.voice
 
+import android.content.Context
+import android.content.Intent
+import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
@@ -13,6 +17,9 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.voice.asr.SystemSpeechRecognizer
 import io.github.mangi.eta.data.repository.SpeechSettingsRepository
@@ -61,7 +68,17 @@ internal fun SystemAsrConnectionSection(
     debugFallbackOverride: String? = null,
 ) {
     val context = LocalContext.current
-    val capability = remember(context) { SystemSpeechRecognizer.capability(context) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var capability by remember(context) { mutableStateOf(SystemSpeechRecognizer.capability(context)) }
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                capability = SystemSpeechRecognizer.capability(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     val statusSummary = debugCapabilityOverride ?: when {
         capability.onDevice -> stringResource(R.string.speech_system_status_on_device)
         capability.available -> stringResource(
@@ -85,6 +102,7 @@ internal fun SystemAsrConnectionSection(
             BasicComponent(
                 title = stringResource(R.string.speech_system_service_title),
                 summary = statusSummary,
+                onClick = { openVoiceInputSettings(context) },
             )
             BasicComponent(
                 title = stringResource(R.string.speech_system_fallback_title),
@@ -92,6 +110,20 @@ internal fun SystemAsrConnectionSection(
             )
         }
         SpeechNote(stringResource(R.string.speech_system_connection_note))
+    }
+}
+
+private fun openVoiceInputSettings(context: Context) {
+    runCatching {
+        context.startActivity(
+            Intent(Settings.ACTION_VOICE_INPUT_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }.onFailure {
+        runCatching {
+            context.startActivity(
+                Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
     }
 }
 

@@ -33,6 +33,7 @@ import io.github.mangi.eta.agent.scheduler.ScheduledTaskConditionChecker
 import io.github.mangi.eta.agent.scheduler.ScheduledTaskRunner
 import io.github.mangi.eta.agent.scheduler.ScheduledTaskScheduleCalculator
 import io.github.mangi.eta.data.model.ScheduledTask
+import io.github.mangi.eta.data.model.ScheduledTaskConditionNotify
 import io.github.mangi.eta.data.model.ScheduledTaskRun
 import io.github.mangi.eta.data.model.ScheduledTaskRunStatus
 import io.github.mangi.eta.data.model.enabledModel
@@ -153,7 +154,14 @@ internal fun ScheduledTaskDetailScreen(
         showClearMemoConfirm = false
         scope.launch {
             withContext(Dispatchers.IO) {
-                ScheduledTaskRepository.updateMemo(taskId, "", context = context)
+                val existingMemo = currentTask?.memo?.trim().orEmpty()
+                val clearedMemo = if (existingMemo.startsWith("{\"_eta_cond_v1\":")) {
+                    val snapshot = ScheduledTaskConditionChecker.parseMemo(existingMemo)
+                    ScheduledTaskConditionChecker.encodeMemo(snapshot.copy(userMemo = ""))
+                } else {
+                    ""
+                }
+                ScheduledTaskRepository.updateMemo(taskId, clearedMemo, context = context)
             }
             Toast.makeText(
                 context,
@@ -221,18 +229,57 @@ internal fun ScheduledTaskDetailScreen(
                     ) {
                         if (currentTask.schedule.conditionGoal.isNotBlank()) {
                             val condSnapshot = ScheduledTaskConditionChecker.parseMemo(currentTask.memo)
-                            val condSummary = buildString {
-                                append(stringResource(R.string.scheduled_detail_condition_prefix, currentTask.schedule.conditionGoal))
-                                condSnapshot.lastValue?.let {
-                                    append(" · ")
-                                    append(stringResource(R.string.scheduled_detail_condition_last_value, it))
-                                }
-                            }
                             Text(
-                                text = condSummary,
+                                text = stringResource(
+                                    R.string.scheduled_detail_condition_prefix,
+                                    currentTask.schedule.conditionGoal,
+                                ),
                                 fontSize = 13.sp,
                                 lineHeight = 18.sp,
+                                fontWeight = FontWeight.Medium,
                                 color = MiuixTheme.colorScheme.primary,
+                            )
+                            val condMetaLines = buildList {
+                                condSnapshot.baselineValue?.takeIf { it.isNotBlank() }?.let {
+                                    add("基准值：$it")
+                                }
+                                condSnapshot.lastValue?.takeIf { it.isNotBlank() }?.let {
+                                    add(stringResource(R.string.scheduled_detail_condition_last_value, it))
+                                }
+                                val lastCheckStatus = when {
+                                    condSnapshot.lastReason == ScheduledTaskConditionChecker.REASON_COOLDOWN -> "冷却中已跳过"
+                                    condSnapshot.lastReason == ScheduledTaskConditionChecker.REASON_UNCHANGED -> "条件未变化"
+                                    condSnapshot.lastReason == ScheduledTaskConditionChecker.REASON_NOT_MET -> "未满足"
+                                    condSnapshot.lastConditionMet == true -> "已满足"
+                                    condSnapshot.lastConditionMet == false -> "未满足"
+                                    else -> "尚未检查"
+                                }
+                                val checkedTime = condSnapshot.lastCheckedAtMs?.let {
+                                    ScheduledTaskUiFormatting.formatTimestamp(it, nowMs)
+                                }?.takeIf { it.isNotEmpty() }
+                                add(
+                                    if (checkedTime != null) "上次检查：$lastCheckStatus（$checkedTime）"
+                                    else "上次检查：$lastCheckStatus",
+                                )
+                                val notifyLabel = when (currentTask.schedule.conditionNotify) {
+                                    ScheduledTaskConditionNotify.BECOMES_MET ->
+                                        stringResource(R.string.scheduled_condition_notify_becomes_met)
+                                    ScheduledTaskConditionNotify.EACH_TIME_MET ->
+                                        stringResource(R.string.scheduled_condition_notify_each_time)
+                                }
+                                val cooldownMins = currentTask.schedule.conditionCooldownMinutes
+                                val cooldownLabel = when {
+                                    cooldownMins <= 0 -> "无冷却限制"
+                                    cooldownMins == 1440 -> "最多每天触发一次（1440 分钟冷却）"
+                                    else -> "冷却 ${cooldownMins} 分钟"
+                                }
+                                add("触发策略：$notifyLabel · $cooldownLabel")
+                            }
+                            Text(
+                                text = condMetaLines.joinToString("\n"),
+                                fontSize = 12.sp,
+                                lineHeight = 17.sp,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             )
                         }
                         Text(
@@ -268,7 +315,8 @@ internal fun ScheduledTaskDetailScreen(
                     }
                 }
             }
-            if (currentTask.memo.isNotBlank()) {
+            val userMemo = ScheduledTaskConditionChecker.parseMemo(currentTask.memo).userMemo
+            if (userMemo.isNotBlank()) {
                 item(key = "memo_section") {
                     SmallTitle(text = stringResource(R.string.scheduled_detail_memo_title))
                 }
@@ -286,7 +334,7 @@ internal fun ScheduledTaskDetailScreen(
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             Text(
-                                text = currentTask.memo,
+                                text = userMemo,
                                 fontSize = 13.sp,
                                 lineHeight = 19.sp,
                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,

@@ -1,7 +1,11 @@
 package io.github.mangi.eta.ui.screens.scheduled
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,10 +20,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,6 +62,8 @@ import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.glass.Add
 import top.yukonga.miuix.kmp.preference.ArrowPreference
@@ -74,6 +82,8 @@ internal fun ScheduledTasksScreen(
     val activeTaskIds by ScheduledTaskRunner.activeTaskIds.collectAsStateWithLifecycle()
     var health by remember(context) { mutableStateOf(ScheduledTaskHealthChecker.inspect(context)) }
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var selectedFilter by rememberSaveable { mutableIntStateOf(0) }
+    val filterBackdrop = rememberLayerBackdrop()
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, context) {
@@ -103,8 +113,43 @@ internal fun ScheduledTasksScreen(
         }
     }
 
-    val onFixHealth: () -> Unit = {
-        openPrimaryHealthFix(context, health)
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        health = ScheduledTaskHealthChecker.inspect(context)
+        if (!granted) {
+            openNotificationSettings(context)
+        }
+    }
+
+    val onFixBattery: () -> Unit = {
+        runCatching {
+            context.startActivity(ScheduledTaskHealthChecker.batteryOptimizationIntent(context))
+        }.onFailure {
+            runCatching {
+                context.startActivity(ScheduledTaskHealthChecker.batterySettingsFallbackIntent(context))
+            }
+        }
+    }
+
+    val onFixExactAlarm: () -> Unit = {
+        runCatching {
+            context.startActivity(ScheduledTaskHealthChecker.exactAlarmSettingsIntent(context))
+        }.onFailure {
+            runCatching {
+                context.startActivity(ScheduledTaskHealthChecker.appDetailsIntent(context))
+            }
+        }
+    }
+
+    val onFixNotification: () -> Unit = {
+        val granted = context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+        if (!granted) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            openNotificationSettings(context)
+        }
     }
 
     val title = stringResource(R.string.route_scheduled_tasks)
@@ -125,7 +170,9 @@ internal fun ScheduledTasksScreen(
             item(key = "health_banner") {
                 HealthBannerCard(
                     health = health,
-                    onFix = onFixHealth,
+                    onFixBattery = onFixBattery,
+                    onFixExactAlarm = onFixExactAlarm,
+                    onFixNotification = onFixNotification,
                 )
             }
         }
@@ -159,21 +206,73 @@ internal fun ScheduledTasksScreen(
                 )
             }
         } else {
-            item(key = "tasks_header") {
-                val enabledCount = tasks.count { it.enabled }
-                SmallTitle(text = stringResource(R.string.scheduled_section_all_tasks, enabledCount, tasks.size))
+            val runningTasks = tasks.filter { it.enabled }
+            val stoppedTasks = tasks.filter { !it.enabled }
+            val filteredTasks = when (selectedFilter) {
+                1 -> runningTasks
+                2 -> stoppedTasks
+                else -> tasks
             }
-            itemsIndexed(
-                items = tasks,
-                key = { _, item -> item.id },
-            ) { _, task ->
-                ScheduledTaskCard(
-                    task = task,
-                    isRunning = task.id in activeTaskIds,
-                    nowMs = nowMs,
-                    onClick = { onNavigate(AppRoute.ScheduledTaskDetail(task.id)) },
-                    onToggle = { checked -> onToggleEnabled(task, checked) },
+            item(key = "filter_bar") {
+                val colors = MiuixTheme.colorScheme
+                val tabs = listOf(
+                    "全部 (${tasks.size})",
+                    "运行中 (${runningTasks.size})",
+                    "已停止 (${stoppedTasks.size})",
                 )
+                GlassSegmentedTabRow(
+                    tabs = tabs,
+                    selectedIndex = selectedFilter.coerceIn(0, tabs.lastIndex),
+                    onSelect = { selectedFilter = it },
+                    backdrop = filterBackdrop,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    surfaceAlpha = 0f,
+                    shadow = null,
+                    height = 36.dp,
+                    trackColor = colors.surfaceContainerHigh,
+                    indicatorColor = colors.surface,
+                    selectedContentColor = colors.onSurface,
+                    contentColor = colors.onSurfaceVariantSummary,
+                )
+            }
+            item(key = "tasks_header") {
+                SmallTitle(
+                    text = stringResource(
+                        R.string.scheduled_section_all_tasks,
+                        runningTasks.size,
+                        tasks.size,
+                    ),
+                )
+            }
+            if (filteredTasks.isEmpty()) {
+                item(key = "filtered_empty") {
+                    Text(
+                        text = when (selectedFilter) {
+                            1 -> "当前没有运行中的定时任务"
+                            2 -> "当前没有已停止的定时任务"
+                            else -> stringResource(R.string.scheduled_empty_hint)
+                        },
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    )
+                }
+            } else {
+                itemsIndexed(
+                    items = filteredTasks,
+                    key = { _, item -> item.id },
+                ) { _, task ->
+                    ScheduledTaskCard(
+                        task = task,
+                        isRunning = task.id in activeTaskIds,
+                        nowMs = nowMs,
+                        onClick = { onNavigate(AppRoute.ScheduledTaskDetail(task.id)) },
+                        onToggle = { checked -> onToggleEnabled(task, checked) },
+                    )
+                }
             }
         }
         if (BuildConfig.DEBUG) {
@@ -209,12 +308,53 @@ internal fun ScheduledTasksScreen(
     }
 }
 
+private data class HealthIssueItem(
+    val title: String,
+    val summary: String,
+    val actionText: String,
+    val onFix: () -> Unit,
+)
+
 @Composable
 private fun HealthBannerCard(
     health: ScheduledTaskHealthSnapshot,
-    onFix: () -> Unit,
+    onFixBattery: () -> Unit,
+    onFixExactAlarm: () -> Unit,
+    onFixNotification: () -> Unit,
 ) {
-    val (title, summary, actionText) = healthGuidance(health)
+    val issues = buildList {
+        if (!health.canScheduleExactAlarms) {
+            add(
+                HealthIssueItem(
+                    title = stringResource(R.string.scheduled_health_exact_alarm_title),
+                    summary = stringResource(R.string.scheduled_health_exact_alarm_summary),
+                    actionText = stringResource(R.string.scheduled_health_exact_alarm_action),
+                    onFix = onFixExactAlarm,
+                ),
+            )
+        }
+        if (!health.ignoringBatteryOptimizations) {
+            add(
+                HealthIssueItem(
+                    title = stringResource(R.string.scheduled_health_battery_title),
+                    summary = stringResource(R.string.scheduled_health_battery_summary),
+                    actionText = stringResource(R.string.scheduled_health_battery_action),
+                    onFix = onFixBattery,
+                ),
+            )
+        }
+        if (!health.notificationsEnabled) {
+            add(
+                HealthIssueItem(
+                    title = stringResource(R.string.scheduled_health_notification_title),
+                    summary = stringResource(R.string.scheduled_health_notification_summary),
+                    actionText = stringResource(R.string.scheduled_health_notification_action),
+                    onFix = onFixNotification,
+                ),
+            )
+        }
+    }
+    if (issues.isEmpty()) return
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -225,26 +365,33 @@ private fun HealthBannerCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(
-                text = title,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Medium,
-                color = MiuixTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = summary,
-                fontSize = 13.sp,
-                lineHeight = 18.sp,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            )
-            TextButton(
-                text = actionText,
-                onClick = onFix,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.textButtonColorsPrimary(),
-            )
+            issues.forEach { issue ->
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = issue.title,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MiuixTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = issue.summary,
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                    TextButton(
+                        text = issue.actionText,
+                        onClick = issue.onFix,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.textButtonColorsPrimary(),
+                    )
+                }
+            }
         }
     }
 }
@@ -337,39 +484,12 @@ private fun buildStatusMetaLine(task: ScheduledTask, isRunning: Boolean, nowMs: 
     }
 }
 
-@Composable
-private fun healthGuidance(health: ScheduledTaskHealthSnapshot): Triple<String, String, String> = when {
-    !health.ignoringBatteryOptimizations -> Triple(
-        stringResource(R.string.scheduled_health_battery_title),
-        stringResource(R.string.scheduled_health_battery_summary),
-        stringResource(R.string.scheduled_health_battery_action),
-    )
-    !health.canScheduleExactAlarms -> Triple(
-        stringResource(R.string.scheduled_health_exact_alarm_title),
-        stringResource(R.string.scheduled_health_exact_alarm_summary),
-        stringResource(R.string.scheduled_health_exact_alarm_action),
-    )
-    else -> Triple(
-        stringResource(R.string.scheduled_health_notification_title),
-        stringResource(R.string.scheduled_health_notification_summary),
-        stringResource(R.string.scheduled_health_notification_action),
-    )
-}
-
-private fun openPrimaryHealthFix(context: Context, health: ScheduledTaskHealthSnapshot) {
-    val intent = when {
-        !health.ignoringBatteryOptimizations -> ScheduledTaskHealthChecker.batteryOptimizationIntent(context)
-        !health.canScheduleExactAlarms -> ScheduledTaskHealthChecker.exactAlarmSettingsIntent(context)
-        else -> ScheduledTaskHealthChecker.notificationSettingsIntent(context)
-    }
-    runCatching { context.startActivity(intent) }.onFailure {
+private fun openNotificationSettings(context: Context) {
+    runCatching {
+        context.startActivity(ScheduledTaskHealthChecker.notificationSettingsIntent(context))
+    }.onFailure {
         runCatching {
-            val fallback = if (!health.ignoringBatteryOptimizations) {
-                ScheduledTaskHealthChecker.batterySettingsFallbackIntent(context)
-            } else {
-                ScheduledTaskHealthChecker.appDetailsIntent(context)
-            }
-            context.startActivity(fallback)
+            context.startActivity(ScheduledTaskHealthChecker.appDetailsIntent(context))
         }
     }
 }

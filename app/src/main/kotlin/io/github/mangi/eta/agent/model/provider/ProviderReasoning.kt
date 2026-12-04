@@ -9,6 +9,26 @@ import org.json.JSONObject
 internal object ProviderReasoning {
     private const val ANTHROPIC_LARGE_MAX_TOKENS = 65_536
 
+    private val SERVICE_TIER_REJECTION_MARKERS = listOf(
+        "400",
+        "bad request",
+        "invalid",
+        "unsupported",
+        "unrecognized",
+        "unknown parameter",
+        "unexpected",
+        "not supported",
+        "not available",
+        "not allowed",
+        "not permitted",
+        "rejected",
+        "invalid_request_error",
+        "不支持",
+        "无效",
+        "未识别",
+        "拒绝",
+    )
+
     fun applyOpenAiCompatibleRequest(
         request: JSONObject,
         config: AgentModelClient.ModelConfig,
@@ -49,6 +69,16 @@ internal object ProviderReasoning {
         if (sourceType in setOf(ProviderSourceTypes.OPENAI, ProviderSourceTypes.XAI, ProviderSourceTypes.CUSTOM)) {
             request.put("service_tier", tierValue)
         }
+    }
+
+    /**
+     * 识别服务端以 400 / 参数无效等方式拒绝 `service_tier` 字段的错误文本，供调用方降级重试或提示用户。
+     */
+    fun isServiceTierRejectedError(message: String?): Boolean {
+        val text = message?.trim()?.lowercase()?.takeIf { it.isNotEmpty() } ?: return false
+        val mentionsServiceTier = "service_tier" in text || "service tier" in text
+        if (!mentionsServiceTier) return false
+        return SERVICE_TIER_REJECTION_MARKERS.any { it in text }
     }
 
     fun applyResponsesRequest(

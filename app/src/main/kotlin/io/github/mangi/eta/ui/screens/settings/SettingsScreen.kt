@@ -1112,13 +1112,40 @@ private fun ContextWindowBudgetPref(prefs: SharedPreferences?) {
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
+                val parsedWindow = windowState.text.toString().trim().toIntOrNull()
+                val parsedTrigger = triggerState.text.toString().trim().toIntOrNull()
+                val windowText = windowState.text.toString().trim()
+                val triggerText = triggerState.text.toString().trim()
+                val nextWindow = if (windowText.isEmpty()) 0 else (parsedWindow ?: -1)
+                val nextTrigger = if (triggerText.isEmpty()) 0 else (parsedTrigger ?: -1)
+                val validationError = when {
+                    nextWindow < 0 || (nextWindow in 1..4095) -> "自定义上下文窗口需留空(默认)或 ≥ 4096"
+                    nextTrigger < 0 || (nextTrigger in 1..1023) -> "压缩触发阈值需留空(默认)或 ≥ 1024"
+                    nextWindow > 0 && nextTrigger > nextWindow -> "压缩触发阈值不能大于自定义上下文窗口"
+                    else -> null
+                }
+                if (validationError != null) {
+                    Text(
+                        text = validationError,
+                        fontSize = 12.sp,
+                        color = MiuixTheme.colorScheme.error,
+                    )
+                }
+                TextButton(
+                    text = "恢复默认",
+                    onClick = {
+                        windowState.setTextAndPlaceCursorAtEnd("")
+                        triggerState.setTextAndPlaceCursorAtEnd("")
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 DialogActions(
                     cancelText = stringResource(R.string.action_cancel),
                     confirmText = stringResource(R.string.action_confirm),
+                    confirmEnabled = validationError == null,
                     onCancel = { showDialog = false },
                     onConfirm = {
-                        val nextWindow = windowState.text.toString().trim().toIntOrNull()?.coerceAtLeast(0) ?: 0
-                        val nextTrigger = triggerState.text.toString().trim().toIntOrNull()?.coerceAtLeast(0) ?: 0
+                        if (validationError != null) return@DialogActions
                         prefs?.edit()
                             ?.putInt(Prefs.Keys.AGENT_CUSTOM_CONTEXT_WINDOW_TOKENS, nextWindow)
                             ?.putInt(Prefs.Keys.AGENT_COMPACTION_TRIGGER_TOKENS, nextTrigger)

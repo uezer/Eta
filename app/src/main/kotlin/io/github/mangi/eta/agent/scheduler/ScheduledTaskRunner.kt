@@ -354,7 +354,7 @@ internal object ScheduledTaskRunner {
 
         val conditionGoal = task.schedule.conditionGoal.trim()
         var effectivePrompt = task.prompt
-        var conditionMemoForAction = task.memo
+        var actionUserMemo = ScheduledTaskConditionChecker.parseMemo(task.memo).userMemo
         if (conditionGoal.isNotEmpty()) {
             val snapshot = ScheduledTaskConditionChecker.parseMemo(task.memo)
             val checkRunId = "cond-$runId"
@@ -445,12 +445,20 @@ internal object ScheduledTaskRunner {
                         archiveConversationKey = checkRunId,
                         modelLabel = modelLabel,
                     )
-                    ScheduledTaskRepository.recordRunFinished(
+                    val commit = ScheduledTaskRepository.recordRunFinished(
                         run = failedRun,
                         advanceSchedule = advanceSchedule,
                         nowMs = checkNowMs,
                         context = context,
                     )
+                    if (commit != null) {
+                        ScheduledTaskNotificationManager.notifyFailureOrAutoDisabled(
+                            context = context,
+                            task = commit.task,
+                            reason = commit.task.autoDisabledReason ?: outcome.reason,
+                            autoDisabled = commit.autoDisabledNow,
+                        )
+                    }
                     return
                 }
                 is ScheduledTaskConditionChecker.ConditionOutcome.Checked -> {
@@ -463,7 +471,7 @@ internal object ScheduledTaskRunner {
                     )
                     val encodedMemo = ScheduledTaskConditionChecker.encodeMemo(decision.nextSnapshot)
                     ScheduledTaskRepository.updateMemo(task.id, encodedMemo, checkNowMs, context)
-                    conditionMemoForAction = encodedMemo
+                    actionUserMemo = decision.nextSnapshot.userMemo
                     if (!decision.fire) {
                         val skipSummary = when (decision.reason) {
                             ScheduledTaskConditionChecker.REASON_UNCHANGED ->
@@ -511,7 +519,7 @@ internal object ScheduledTaskRunner {
             showRunningNotification = task.showRunningNotification,
             sessionMode = task.sessionMode,
             capabilities = task.capabilities,
-            memo = conditionMemoForAction,
+            memo = actionUserMemo,
             scheduledForAt = scheduledForAt,
             startedAt = startedAt,
         )

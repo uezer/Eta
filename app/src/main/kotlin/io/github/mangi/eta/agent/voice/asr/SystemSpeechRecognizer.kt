@@ -1,5 +1,6 @@
 package io.github.mangi.eta.agent.voice.asr
 
+import android.Manifest
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -139,13 +140,20 @@ internal object SystemSpeechRecognizer {
      * 将系统 SpeechRecognizer 错误码映射为 Eta 的 SpeechFailure；
      * 返回 null 表示本段未听到语音（ERROR_NO_MATCH / ERROR_SPEECH_TIMEOUT）。
      */
-    internal fun mapError(code: Int): SpeechFailure? = when (code) {
+    internal fun mapError(
+        code: Int,
+        hasOwnRecordAudioPermission: Boolean = false,
+    ): SpeechFailure? = when (code) {
         SpeechRecognizer.ERROR_NO_MATCH,
         SpeechRecognizer.ERROR_SPEECH_TIMEOUT,
         -> null
         SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> SpeechFailure(
             SpeechErrorCode.PERMISSION,
-            AppStrings.get(R.string.voice_i18n_mic_permission_required, "请允许 Eta 使用麦克风"),
+            if (hasOwnRecordAudioPermission) {
+                "系统语音识别服务缺少录音权限，请在系统设置中检查语音识别服务应用的麦克风权限"
+            } else {
+                AppStrings.get(R.string.voice_i18n_mic_permission_required, "请允许 Eta 使用麦克风")
+            },
         )
         SpeechRecognizer.ERROR_AUDIO -> SpeechFailure(
             SpeechErrorCode.AUDIO,
@@ -325,7 +333,7 @@ internal suspend fun recognizeWithSystemSpeech(
         putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
         putExtra(RecognizerIntent.EXTRA_LANGUAGE, languageTag)
         putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, appContext.packageName)
-        if (!onDeviceMode && capability.onDevice) {
+        if (onDeviceMode) {
             putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
         }
         if (endpointSilenceMs > 0) {
@@ -479,7 +487,13 @@ internal suspend fun recognizeWithSystemSpeech(
                                 return
                             }
                         }
-                        val mapped = SystemSpeechRecognizer.mapError(error)
+                        val hasOwnMicPermission = appContext.checkSelfPermission(
+                            Manifest.permission.RECORD_AUDIO,
+                        ) == PackageManager.PERMISSION_GRANTED
+                        val mapped = SystemSpeechRecognizer.mapError(
+                            code = error,
+                            hasOwnRecordAudioPermission = hasOwnMicPermission,
+                        )
                         when {
                             mapped == null && !finishing && (holdToTalk || endpointSilenceMs == 0) -> {
                                 markHeard()

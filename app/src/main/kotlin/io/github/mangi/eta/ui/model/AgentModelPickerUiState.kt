@@ -2,6 +2,7 @@ package io.github.mangi.eta.ui.model
 
 import androidx.compose.runtime.Immutable
 import io.github.mangi.eta.agent.subagent.SubagentActivitySnapshot
+import io.github.mangi.eta.config.Prefs
 import io.github.mangi.eta.data.model.Model
 import io.github.mangi.eta.data.model.ProviderAuthModes
 import io.github.mangi.eta.data.model.ProviderSetting
@@ -158,8 +159,14 @@ internal object AgentModelPickerProjector {
             providerSourceType = ProviderSourceRegistry.resolve(this),
             modelId = model.modelId,
             displayName = model.displayName.ifBlank { model.modelId },
-            contextWindow = model.effectiveContextWindow,
+            contextWindow = effectiveContextWindowTokens(model.effectiveContextWindow),
         )
+}
+
+internal fun effectiveContextWindowTokens(modelContextWindow: Int?): Int? {
+    val customContextWindow = Prefs.localInt(Prefs.Keys.AGENT_CUSTOM_CONTEXT_WINDOW_TOKENS)
+        .takeIf { it > 0 }
+    return customContextWindow ?: modelContextWindow
 }
 
 internal val AgentModelPickerUiState.modelCount: Int
@@ -181,19 +188,20 @@ internal fun latestContextUsage(
     messages: List<AgentChatMessageUi>,
     selectedModel: AgentModelOptionUi?,
 ): AgentContextUsageUi {
+    val effectiveWindow = effectiveContextWindowTokens(selectedModel?.contextWindow)
     val sessionStats = deriveSessionStatsSummary(messages)
     for (message in messages.asReversed()) {
         when (message) {
             is AgentMessageUi -> message.usage?.contextTokens?.let {
-                return AgentContextUsageUi(it, selectedModel?.contextWindow, sessionStats)
+                return AgentContextUsageUi(it, effectiveWindow, sessionStats)
             }
             is SystemNoticeMessageUi -> if (message.code == SystemNoticeCode.ContextCompaction) {
-                return AgentContextUsageUi(null, selectedModel?.contextWindow, sessionStats)
+                return AgentContextUsageUi(null, effectiveWindow, sessionStats)
             }
             else -> Unit
         }
     }
-    return AgentContextUsageUi(null, selectedModel?.contextWindow, sessionStats)
+    return AgentContextUsageUi(null, effectiveWindow, sessionStats)
 }
 
 internal fun deriveSessionStatsSummary(messages: List<AgentChatMessageUi>): SessionStatsSummaryUi {
