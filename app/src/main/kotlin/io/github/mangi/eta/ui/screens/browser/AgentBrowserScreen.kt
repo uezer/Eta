@@ -1,7 +1,15 @@
 package io.github.mangi.eta.ui.screens.browser
 
+import android.Manifest
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -16,9 +24,10 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.text.input.setTextAndSelectAll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -28,23 +37,28 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.browser.AgentBrowserSession
 import io.github.mangi.eta.agent.browser.BrowserSessionRegistry
+import io.github.mangi.eta.agent.runtime.AgentExecutionService
 import io.github.mangi.eta.agent.voice.EtaAssistantOverlayService
-import androidx.compose.runtime.mutableIntStateOf
-import kotlinx.coroutines.delay
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.core.safeLogType
 import io.github.mangi.eta.ui.components.DialogActions
 import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
+import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+private const val EXTRA_AUTO_SUBMIT = "io.github.mangi.eta.agent.voice.extra.AUTO_SUBMIT"
 
 /** 挂载会话原有的 WebView，页面自身持有地址栏及系统栏 Insets。 */
 @Composable
@@ -57,6 +71,7 @@ internal fun AgentBrowserScreen(
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
     val scope = rememberCoroutineScope()
+    val isZh = remember { Locale.getDefault().language == "zh" }
     val noExternalAppMessage = stringResource(R.string.browser_no_external_app)
     val snapshot by session.snapshots.collectAsStateWithLifecycle()
     val address = remember(session) { TextFieldState() }
@@ -65,30 +80,161 @@ internal fun AgentBrowserScreen(
     var showClearDataDialog by remember { mutableStateOf(false) }
     var keepAliveActive by remember(session) { mutableStateOf(false) }
     var keepAliveRemainingSec by remember(session) { mutableIntStateOf(BrowserPagePromptBuilder.DEFAULT_KEEP_ALIVE_SECONDS) }
+    var keepAliveWakeLock by remember(session) { mutableStateOf<PowerManager.WakeLock?>(null) }
+    val keepAliveLeaseId = remember(session) { "browser-keep-alive:${System.identityHashCode(session)}" }
     val askablePage = BrowserPagePromptBuilder.isAskableUrl(snapshot.url)
     val summarizePrompt = stringResource(R.string.browser_ask_prompt_summarize)
     val keyPointsPrompt = stringResource(R.string.browser_ask_prompt_keypoints)
     val customPrompt = stringResource(R.string.browser_ask_prompt_custom)
 
+    fun releaseKeepAliveResources() {
+        AgentExecutionService.release(keepAliveLeaseId)
+        runCatching {
+            keepAliveWakeLock?.let { wakeLock ->
+                if (wakeLock.isHeld) wakeLock.release()
+            }
+        }
+        keepAliveWakeLock = null
+    }
+
+    fun activateKeepAliveNow(checkBatteryOptimization: Boolean) {
+        val powerManager = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+        if (checkBatteryOptimization) {
+            val ignoringBatteryOpt = powerManager?.isIgnoringBatteryOptimizations(context.packageName) ?: true
+            if (!ignoringBatteryOpt) {
+                val batteryHint = if (isZh) {
+                    "建议允许 Eta 忽略电池优化，以防止后台保活被系统回收"
+                } else {
+                    "Allow Eta to ignore battery optimizations for reliable background keep-alive"
+                }
+                Toast.makeText(context, batteryHint, Toast.LENGTH_LONG).show()
+                runCatching {
+                    context.startActivity(
+                        Intent(
+                            Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                            "package:${context.packageName}".toUri(),
+                        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    )
+                }
+            }
+        }
+
+        val acquired = AgentExecutionService.acquire(
+            context = context.applicationContext,
+            id = keepAliveLeaseId,
+            allowBoundFallback = true,
+        ) {
+            keepAliveActive = false
+            releaseKeepAliveResources()
+        }
+        if (!acquired) {
+            val failedMsg = if (isZh) "无法启动后台保活服务，请检查通知权限" else "Unable to start background keep-alive service"
+            Toast.makeText(context, failedMsg, Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        runCatching {
+            keepAliveWakeLock?.let { wakeLock ->
+                if (wakeLock.isHeld) wakeLock.release()
+            }
+            val wakeLock = powerManager?.newWakeLock(
+                PowerManager.PARTIAL_WAKE_LOCK,
+                "eta:browser_keep_alive",
+            )?.apply {
+                setReferenceCounted(false)
+                acquire(BrowserPagePromptBuilder.DEFAULT_KEEP_ALIVE_SECONDS * 1_000L)
+            }
+            keepAliveWakeLock = wakeLock
+        }
+
+        keepAliveRemainingSec = BrowserPagePromptBuilder.DEFAULT_KEEP_ALIVE_SECONDS
+        keepAliveActive = true
+    }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) {
+            activateKeepAliveNow(checkBatteryOptimization = true)
+        } else {
+            val deniedHint = if (isZh) {
+                "需要通知权限才能显示前台保活状态，请在系统设置中开启通知权限"
+            } else {
+                "Notification permission is required for foreground keep-alive"
+            }
+            Toast.makeText(context, deniedHint, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    fun requestEnableKeepAlive(userInitiated: Boolean) {
+        val hasNotificationPermission = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        if (!hasNotificationPermission) {
+            if (userInitiated) {
+                val notifyHint = if (isZh) {
+                    "开启网页后台保活前，请先授予通知权限"
+                } else {
+                    "Please grant notification permission before enabling page keep-alive"
+                }
+                Toast.makeText(context, notifyHint, Toast.LENGTH_LONG).show()
+                runCatching {
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
+            return
+        }
+        activateKeepAliveNow(checkBatteryOptimization = userInitiated)
+    }
+
+    fun disableKeepAlive() {
+        keepAliveActive = false
+        releaseKeepAliveResources()
+    }
+
+    DisposableEffect(session) {
+        onDispose {
+            releaseKeepAliveResources()
+        }
+    }
+
     LaunchedEffect(snapshot.lastAgentRunId, askablePage) {
         if (!snapshot.lastAgentRunId.isNullOrBlank() && askablePage && !keepAliveActive) {
-            keepAliveActive = true
-            keepAliveRemainingSec = BrowserPagePromptBuilder.DEFAULT_KEEP_ALIVE_SECONDS
+            requestEnableKeepAlive(userInitiated = false)
         }
     }
     LaunchedEffect(keepAliveActive) {
-        if (!keepAliveActive) return@LaunchedEffect
+        if (!keepAliveActive) {
+            releaseKeepAliveResources()
+            return@LaunchedEffect
+        }
         while (keepAliveActive && keepAliveRemainingSec > 0) {
             delay(1_000L)
             keepAliveRemainingSec -= 1
         }
         if (keepAliveRemainingSec <= 0) {
-            keepAliveActive = false
+            disableKeepAlive()
         }
     }
 
-    fun launchAskPage(instruction: String) {
+    fun launchAskPage(instruction: String, autoSubmit: Boolean = false) {
         if (!askablePage) return
+        if (!Settings.canDrawOverlays(context)) {
+            val overlayHint = if (isZh) {
+                "请先授予悬浮窗权限，再在浏览器内唤起 Eta 助手"
+            } else {
+                "Please grant overlay permission to ask Eta from the browser"
+            }
+            Toast.makeText(context, overlayHint, Toast.LENGTH_LONG).show()
+            runCatching {
+                context.startActivity(
+                    Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        "package:${context.packageName}".toUri(),
+                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            }
+            return
+        }
         val prompt = BrowserPagePromptBuilder.buildPageAskPrompt(
             title = snapshot.title,
             url = snapshot.url,
@@ -99,8 +245,11 @@ internal fun AgentBrowserScreen(
                 action = EtaAssistantOverlayService.ACTION_SHOW
                 putExtra(EtaAssistantOverlayService.EXTRA_INPUT_MODE, EtaAssistantOverlayService.INPUT_MODE_TEXT)
                 putExtra(EtaAssistantOverlayService.EXTRA_INITIAL_PROMPT, prompt)
+                putExtra(EXTRA_AUTO_SUBMIT, autoSubmit)
             }
-            context.startService(intent)
+            ContextCompat.startForegroundService(context, intent)
+        }.onFailure { failure ->
+            AndroidAgentLogger.warn("Browser ask overlay launch failed: type=${failure.safeLogType()}")
         }
     }
 
@@ -189,6 +338,7 @@ internal fun AgentBrowserScreen(
             onClosePage = {
                 focusManager.clearFocus()
                 keyboard?.hide()
+                disableKeepAlive()
                 launchBrowserAction { session.resetFromUser() }
             },
             onClearData = { showClearDataDialog = true },
@@ -198,7 +348,7 @@ internal fun AgentBrowserScreen(
             hostLabel = snapshot.host.ifBlank { snapshot.title },
             remainingSeconds = keepAliveRemainingSec,
             onCloseKept = {
-                keepAliveActive = false
+                disableKeepAlive()
                 launchBrowserAction { session.resetFromUser() }
             },
         )
@@ -208,15 +358,15 @@ internal fun AgentBrowserScreen(
             keptActive = keepAliveActive,
             onToggleKeepAlive = {
                 if (keepAliveActive) {
-                    keepAliveActive = false
+                    disableKeepAlive()
                 } else {
-                    keepAliveRemainingSec = BrowserPagePromptBuilder.DEFAULT_KEEP_ALIVE_SECONDS
-                    keepAliveActive = true
+                    requestEnableKeepAlive(userInitiated = true)
                 }
             },
-            onAskSummarize = { launchAskPage(summarizePrompt) },
-            onAskKeyPoints = { launchAskPage(keyPointsPrompt) },
-            onAskCustom = { launchAskPage(customPrompt) },
+            onAskSummarize = { launchAskPage(summarizePrompt, autoSubmit = true) },
+            onAskKeyPoints = { launchAskPage(keyPointsPrompt, autoSubmit = true) },
+            onAskCustom = { launchAskPage(customPrompt, autoSubmit = false) },
+            onAskQuestion = { question -> launchAskPage(question, autoSubmit = true) },
         )
     }
 

@@ -74,6 +74,7 @@ internal object Prefs {
             AGENT_VIRTUAL_DISPLAY_ENABLED to true,
             AGENT_VIRTUAL_DISPLAY_TOP_CAPSULE_ENABLED to true,
             AGENT_KEEP_SCREEN_ON_ENABLED to true,
+            AGENT_BATCH_PACING_ENABLED to true,
         )
 
         /** 由 Eta Runtime 最终裁决、不要求 Xposed 框架在线的开关。 */
@@ -89,6 +90,7 @@ internal object Prefs {
             AGENT_VIRTUAL_DISPLAY_ENABLED,
             AGENT_VIRTUAL_DISPLAY_TOP_CAPSULE_ENABLED,
             AGENT_KEEP_SCREEN_ON_ENABLED,
+            AGENT_BATCH_PACING_ENABLED,
         )
     }
 

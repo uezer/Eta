@@ -482,8 +482,17 @@ fun AgentAppRoot(
                                         is AgentHomeAction.EditMessage -> agentState.beginMessageEdit(action.id)
                                         AgentHomeAction.CancelMessageEdit -> agentState.cancelMessageEdit()
                                         is AgentHomeAction.DeleteMessage -> {
-                                            agentState.messageRevisionImpact(action.id)?.let { impact ->
-                                                messageDeleteTarget = MessageMutationTarget(action.id, impact.laterTurnCount)
+                                            val pendingSteer = agentState.homeState.messages.any { msg ->
+                                                msg is io.github.mangi.eta.ui.model.UserMessageUi &&
+                                                    msg.id == action.id &&
+                                                    msg.steerState == io.github.mangi.eta.ui.model.SteerDeliveryState.Pending
+                                            }
+                                            if (pendingSteer) {
+                                                agentState.deleteMessageTurn(action.id)
+                                            } else {
+                                                agentState.messageRevisionImpact(action.id)?.let { impact ->
+                                                    messageDeleteTarget = MessageMutationTarget(action.id, impact.laterTurnCount)
+                                                }
                                             }
                                         }
                                         is AgentHomeAction.RegenerateMessage -> {

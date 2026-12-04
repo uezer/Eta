@@ -15,6 +15,28 @@ internal object TokenUsageRepository {
     fun observeAll(context: Context): Flow<List<TokenUsageLedgerEntity>> =
         EtaDatabase.get(context.applicationContext).tokenUsageLedgerDao().observeAll()
 
+    /**
+     * 计算本地日历日边界在 UTC 小时桶内的偏移（毫秒）。
+     *
+     * - 对于整点偏移时区，本地午夜与 UTC 整点对齐，偏移为 0；
+     * - 对于半小时/45 分钟等非整点时区（如 UTC+05:30），若本地午夜落在当前 UTC 小时内，
+     *   午夜后的记录会写入 `midnightMs - bucketStartMs`（位于 `(0, HOUR_MS)`），
+     *   使 `bucketHour * HOUR_MS + dayOffsetMs` 精确归入新的本地日历日；
+     * - 否则返回 `0L`（位于 `[0, HOUR_MS - 1]`）。
+     */
+    internal fun computeDayOffsetMs(
+        nowMs: Long,
+        bucketHour: Long,
+        zone: ZoneId = ZoneId.systemDefault(),
+    ): Long {
+        val bucketStartMs = bucketHour * TokenUsageQuery.HOUR_MS
+        val localDate = Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate()
+        val midnightMs = localDate.atStartOfDay(zone).toInstant().toEpochMilli()
+        val bucketStartDate = Instant.ofEpochMilli(bucketStartMs).atZone(zone).toLocalDate()
+        if (bucketStartDate == localDate) return 0L
+        return (midnightMs - bucketStartMs).coerceIn(0L, TokenUsageQuery.HOUR_MS - 1L)
+    }
+
     suspend fun record(
         context: Context,
         providerId: String,
@@ -32,13 +54,7 @@ internal object TokenUsageRepository {
         val cached = (usage?.cachedTokens ?: 0).coerceAtLeast(0).toLong()
         val reasoning = (usage?.reasoningTokens ?: 0).coerceAtLeast(0).toLong()
         val bucketHour = Math.floorDiv(nowMs, TokenUsageQuery.HOUR_MS)
-        val midnightMs = Instant.ofEpochMilli(nowMs)
-            .atZone(zone)
-            .toLocalDate()
-            .atStartOfDay(zone)
-            .toInstant()
-            .toEpochMilli()
-        val dayOffsetMs = (midnightMs - bucketHour * TokenUsageQuery.HOUR_MS).coerceAtLeast(0L)
+        val dayOffsetMs = computeDayOffsetMs(nowMs = nowMs, bucketHour = bucketHour, zone = zone)
         val dao = EtaDatabase.get(context.applicationContext).tokenUsageLedgerDao()
         dao.increment(
             bucketHour = bucketHour,
@@ -60,6 +76,7 @@ internal object TokenUsageRepository {
     suspend fun seedDebugDemoData(
         context: Context,
         nowMs: Long = System.currentTimeMillis(),
+        zone: ZoneId = ZoneId.systemDefault(),
     ) = withContext(Dispatchers.IO) {
         val dao = EtaDatabase.get(context.applicationContext).tokenUsageLedgerDao()
         val nowHour = Math.floorDiv(nowMs, TokenUsageQuery.HOUR_MS)
@@ -73,9 +90,11 @@ internal object TokenUsageRepository {
             val baseHour = nowHour - day * 24L - 10L
             providers.forEachIndexed { idx, (pid, pname, model) ->
                 val scale = ((day * 7 + idx * 13) % 11 + 2).toLong()
+                val cellHour = baseHour - idx * 2L
+                val sampleMs = cellHour * TokenUsageQuery.HOUR_MS + TokenUsageQuery.HOUR_MS / 2L
                 entries += TokenUsageLedgerEntity(
-                    bucketHour = baseHour - idx * 2L,
-                    dayOffsetMs = 0L,
+                    bucketHour = cellHour,
+                    dayOffsetMs = computeDayOffsetMs(nowMs = sampleMs, bucketHour = cellHour, zone = zone),
                     providerId = pid,
                     providerName = pname,
                     model = model,

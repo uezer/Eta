@@ -2734,16 +2734,25 @@ internal class AgentAppState(
     ) {
         val current = conversationsById[conversationId] ?: return
         var changed = false
-        val updatedMessages = current.messages.map { msg ->
-            if (msg is UserMessageUi && msg.id == messageId && msg.steerState != steerState) {
-                changed = true
-                msg.copy(steerState = steerState)
-            } else {
-                msg
+        val updatedMessages = if (steerState == SteerDeliveryState.Withdrawn) {
+            current.messages.filterNot { msg ->
+                val match = msg is UserMessageUi && msg.id == messageId
+                if (match) changed = true
+                match
+            }
+        } else {
+            current.messages.map { msg ->
+                if (msg is UserMessageUi && msg.id == messageId && msg.steerState != steerState) {
+                    changed = true
+                    msg.copy(steerState = steerState)
+                } else {
+                    msg
+                }
             }
         }
         if (changed) {
             updateConversation(conversationId, current.copy(messages = updatedMessages), updateTimestamp = false)
+            persistConversations()
         }
     }
 

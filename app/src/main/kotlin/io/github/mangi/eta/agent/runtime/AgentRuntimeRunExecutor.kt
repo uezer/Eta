@@ -45,6 +45,7 @@ import io.github.mangi.eta.core.safeLogType
 import io.github.mangi.eta.data.repository.AgentMemoryRepository
 import io.github.mangi.eta.data.repository.ImageGenSettingsRepository
 import io.github.mangi.eta.data.repository.RuntimeConfigRepository
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
@@ -86,6 +87,7 @@ internal class AgentRuntimeRunExecutor(
     )
 
     private val appContext = context.applicationContext
+    private val recordedUsageRounds = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     private val modelConfigByRunId = java.util.concurrent.ConcurrentHashMap<String, AgentModelClient.ModelConfig>()
 
     fun execute(
@@ -644,30 +646,35 @@ internal class AgentRuntimeRunExecutor(
         }
         if (event is AgentEvent.ContextCompaction && event.phase == AgentEvent.ContextCompaction.PHASE_COMPLETED && event.usage != null) {
             val cfg = modelConfigByRunId[session.runId]
-            if (cfg != null) runBlocking {
-                runCatching {
-                    io.github.mangi.eta.data.repository.TokenUsageRepository.record(
-                        context = appContext,
-                        providerId = cfg.providerId,
-                        providerName = cfg.providerName,
-                        model = cfg.model,
-                        purpose = AgentTokenUsage.REQUEST_KIND_COMPACTION,
-                        usage = event.usage,
-                    )
+            if (cfg != null) {
+                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                    runCatching {
+                        io.github.mangi.eta.data.repository.TokenUsageRepository.record(
+                            context = appContext,
+                            providerId = cfg.providerId,
+                            providerName = cfg.providerName,
+                            model = cfg.model,
+                            purpose = AgentTokenUsage.REQUEST_KIND_COMPACTION,
+                            usage = event.usage,
+                        )
+                    }
                 }
             }
-        } else if (event is AgentEvent.UsageReceived && event.round == 1) {
+        } else if (event is AgentEvent.UsageReceived) {
             val cfg = modelConfigByRunId[session.runId]
-            if (cfg != null) runBlocking {
-                runCatching {
-                    io.github.mangi.eta.data.repository.TokenUsageRepository.record(
-                        context = appContext,
-                        providerId = cfg.providerId,
-                        providerName = cfg.providerName,
-                        model = cfg.model,
-                        purpose = event.usage.requestKind ?: AgentTokenUsage.REQUEST_KIND_CHAT,
-                        usage = event.usage,
-                    )
+            val dedupKey = "${session.runId}:${event.round}"
+            if (cfg != null && recordedUsageRounds.add(dedupKey)) {
+                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                    runCatching {
+                        io.github.mangi.eta.data.repository.TokenUsageRepository.record(
+                            context = appContext,
+                            providerId = cfg.providerId,
+                            providerName = cfg.providerName,
+                            model = cfg.model,
+                            purpose = event.usage.requestKind ?: AgentTokenUsage.REQUEST_KIND_CHAT,
+                            usage = event.usage,
+                        )
+                    }
                 }
             }
         }

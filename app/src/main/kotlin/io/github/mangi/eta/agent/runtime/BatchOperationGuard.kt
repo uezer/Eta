@@ -43,7 +43,13 @@ internal class BatchOperationGuard(
     fun targetFor(toolName: String, argsJson: String): String? {
         if (toolName !in PACED_TOOL_NAMES && !toolName.startsWith("browser_")) return null
         val obj = runCatching { JSONObject(argsJson) }.getOrNull()
-        val url = obj?.optString("url").orEmpty().ifBlank { obj?.optString("target_url").orEmpty() }
+        if (toolName == "browser_use") {
+            val action = obj?.optString("action").orEmpty().trim().lowercase()
+            if (action in BROWSER_READ_ONLY_ACTIONS) return null
+        }
+        val url = obj?.optString("url").orEmpty()
+            .ifBlank { obj?.optString("target_url").orEmpty() }
+            .ifBlank { obj?.optString("uri").orEmpty() }
         if (url.isNotBlank()) {
             val host = extractRegistrableHost(url)
             if (host != null) return "web:$host"
@@ -52,7 +58,14 @@ internal class BatchOperationGuard(
             .ifBlank { obj?.optString("package").orEmpty() }
             .ifBlank { obj?.optString("app_package").orEmpty() }
         if (pkg.isNotBlank()) return "app:${pkg.lowercase()}"
-        return if (toolName.startsWith("browser_")) "web:browser" else "app:gui"
+        return when {
+            toolName == "web_search" -> "web:search"
+            toolName == "browser_use" ||
+                toolName.startsWith("browser_") ||
+                toolName == "fetch_url" ||
+                toolName == "web_fetch" -> "web:browser"
+            else -> "app:gui"
+        }
     }
 
     fun waitBefore(target: String, nowMs: Long = clockMs()): Long = synchronized(lock) {
@@ -140,8 +153,22 @@ internal class BatchOperationGuard(
         private const val API_MESSAGE_MAX_CHARS = 240
 
         private val PACED_TOOL_NAMES = setOf(
-            "tap", "click", "long_press", "double_tap", "swipe", "scroll", "type", "input_text",
-            "launch_app", "open_app", "fetch_url", "web_fetch",
+            "tap", "tap_element", "tap_area", "click",
+            "long_press", "long_press_element", "double_tap",
+            "swipe", "scroll", "scroll_element",
+            "type", "type_text", "input_text",
+            "launch_app", "open_app", "open_uri",
+            "web_search", "fetch_url", "web_fetch", "browser_use",
+        )
+
+        private val BROWSER_READ_ONLY_ACTIONS = setOf(
+            "snapshot",
+            "get_text",
+            "screenshot",
+            "get_readable",
+            "find_elements",
+            "get_page_info",
+            "wait_for_selector",
         )
 
         private val RISK_KEYWORDS = listOf(
