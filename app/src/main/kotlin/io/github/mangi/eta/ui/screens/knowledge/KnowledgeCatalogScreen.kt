@@ -77,6 +77,7 @@ internal fun KnowledgeCatalogScreen(
     var previewPrompt by remember { mutableStateOf("") }
     var refreshTick by remember { mutableIntStateOf(0) }
     var selectedEntry by remember { mutableStateOf<KnowledgeEntry?>(null) }
+    var deletingEntry by remember { mutableStateOf<KnowledgeEntry?>(null) }
     var noteDraft by remember { mutableStateOf("") }
 
     val allEntries = remember(store, refreshTick) { store.allEntries() }
@@ -219,18 +220,53 @@ internal fun KnowledgeCatalogScreen(
                 SmallTitle(stringResource(R.string.knowledge_entries_section, filteredEntries.size))
             }
 
-            items(
-                items = filteredEntries,
-                key = { AppKnowledgeStore.keyOf(it.kind, it.name) },
-            ) { entry ->
-                KnowledgeEntryCard(
-                    entry = entry,
-                    onClick = {
-                        val resolved = store.resolveBody(entry)
-                        selectedEntry = resolved
-                        noteDraft = AppKnowledgeStore.readUserNote(context, entry.kind, entry.name)
-                    },
-                )
+            if (filteredEntries.isEmpty()) {
+                item(key = "empty_search") {
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = if (searchQuery.isNotBlank()) "未找到与「${searchQuery.trim()}」匹配的知识条目" else "当前分类下暂无知识条目",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MiuixTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = "可尝试更换应用名、包名、域名关键词，或清空筛选条件查看全部条目。",
+                                fontSize = 12.sp,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                            if (searchQuery.isNotBlank() || filter != KnowledgeFilter.ALL) {
+                                TextButton(
+                                    text = "清空筛选",
+                                    onClick = {
+                                        searchQuery = ""
+                                        filter = KnowledgeFilter.ALL
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        }
+                    }
+                }
+            } else {
+                items(
+                    items = filteredEntries,
+                    key = { AppKnowledgeStore.keyOf(it.kind, it.name) },
+                ) { entry ->
+                    KnowledgeEntryCard(
+                        entry = entry,
+                        onClick = {
+                            val resolved = store.resolveBody(entry)
+                            selectedEntry = resolved
+                            noteDraft = AppKnowledgeStore.readUserNote(context, entry.kind, entry.name)
+                        },
+                    )
+                }
             }
         }
     }
@@ -285,6 +321,13 @@ internal fun KnowledgeCatalogScreen(
                     modifier = Modifier.fillMaxWidth(),
                     maxLines = 4,
                 )
+                if (current.source == KnowledgeSource.LEARNED) {
+                    TextButton(
+                        text = "删除此教学/自学习条目",
+                        onClick = { deletingEntry = current },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -301,6 +344,42 @@ internal fun KnowledgeCatalogScreen(
                             AppKnowledgeStore.saveUserNote(context, current.kind, current.name, noteDraft)
                             refreshTick++
                             selectedEntry = null
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+    }
+
+    val toDelete = deletingEntry
+    if (toDelete != null) {
+        GlassDialog(
+            show = true,
+            backdrop = currentGlassOverlayBackdrop(),
+            title = "删除自学习知识条目",
+            onDismissRequest = { deletingEntry = null },
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = "确定要永久删除「${toDelete.display}」吗？删除后 Eta 将不再在同类任务中引用该条目。",
+                    fontSize = 13.sp,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    TextButton(
+                        text = stringResource(R.string.action_cancel),
+                        onClick = { deletingEntry = null },
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(
+                        text = "确认删除",
+                        colors = ButtonDefaults.textButtonColorsPrimary(),
+                        onClick = {
+                            AppKnowledgeStore.deleteLearnedEntry(context, toDelete.kind, toDelete.name)
+                            deletingEntry = null
+                            selectedEntry = null
+                            refreshTick++
                         },
                         modifier = Modifier.weight(1f),
                     )

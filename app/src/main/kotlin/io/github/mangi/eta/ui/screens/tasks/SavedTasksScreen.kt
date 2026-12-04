@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
@@ -58,6 +60,8 @@ import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 
+private val PREVIEW_PLACEHOLDER_REGEX = Regex("\\{\\{\\s*([^{}]+?)\\s*\\}\\}")
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SavedTasksScreen(
@@ -73,6 +77,7 @@ internal fun SavedTasksScreen(
     var showEditor by remember { mutableStateOf(false) }
     var editingTask by remember { mutableStateOf<SavedTaskEntity?>(null) }
     var fillingTask by remember { mutableStateOf<SavedTaskEntity?>(null) }
+    var deletingTask by remember { mutableStateOf<SavedTaskEntity?>(null) }
 
     Scaffold(
         topBar = {
@@ -178,9 +183,7 @@ internal fun SavedTasksScreen(
                                     }) {
                                         Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = MiuixTheme.colorScheme.primary)
                                     }
-                                    IconButton(onClick = {
-                                        scope.launch { SavedTaskRepository.delete(context, task.id) }
-                                    }) {
+                                    IconButton(onClick = { deletingTask = task }) {
                                         Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                                     }
                                 }
@@ -273,13 +276,25 @@ internal fun SavedTasksScreen(
         val fields = remember(toFill.prompt) { TaskTemplateEngine.fields(toFill.prompt).take(TaskTemplateEngine.MAX_FIELDS) }
         var values by remember(toFill.id) { mutableStateOf(List(fields.size) { "" }) }
         val complete = fields.isNotEmpty() && values.all { it.isNotBlank() }
+        val previewText = remember(toFill.prompt, fields, values) {
+            val map = fields.zip(values).toMap()
+            PREVIEW_PLACEHOLDER_REGEX.replace(toFill.prompt) { match ->
+                val key = match.groupValues[1].trim()
+                map[key]?.trim()?.takeIf { it.isNotEmpty() } ?: match.value
+            }
+        }
         GlassDialog(
             show = true,
             backdrop = currentGlassOverlayBackdrop(),
             title = toFill.title,
             onDismissRequest = { fillingTask = null },
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 fields.forEachIndexed { idx, field ->
                     TextField(
                         value = values[idx],
@@ -287,6 +302,27 @@ internal fun SavedTasksScreen(
                         label = field,
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                        .padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = "最终发送预览",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MiuixTheme.colorScheme.primary,
+                    )
+                    Text(
+                        text = previewText,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                        color = MiuixTheme.colorScheme.onSurface,
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -305,6 +341,42 @@ internal fun SavedTasksScreen(
                                 scope.launch { SavedTaskRepository.markUsed(context, toFill.id) }
                                 fillingTask = null
                                 onRunPrompt(rendered)
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
+    }
+
+    val toDelete = deletingTask
+    if (toDelete != null) {
+        GlassDialog(
+            show = true,
+            backdrop = currentGlassOverlayBackdrop(),
+            title = "删除常用任务",
+            onDismissRequest = { deletingTask = null },
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = "确定要删除任务模板「${toDelete.title}」吗？此操作无法撤销。",
+                    fontSize = 13.sp,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    TextButton(
+                        text = stringResource(R.string.action_cancel),
+                        onClick = { deletingTask = null },
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(
+                        text = "确认删除",
+                        colors = ButtonDefaults.textButtonColorsPrimary(),
+                        onClick = {
+                            scope.launch {
+                                SavedTaskRepository.delete(context, toDelete.id)
+                                deletingTask = null
                             }
                         },
                         modifier = Modifier.weight(1f),

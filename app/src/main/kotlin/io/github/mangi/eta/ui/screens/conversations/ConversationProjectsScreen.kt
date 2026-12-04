@@ -11,12 +11,16 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Unarchive
@@ -35,6 +39,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -50,6 +55,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -80,6 +86,8 @@ internal fun ConversationProjectsScreen(
     var selectedFilter by remember { mutableStateOf("__ALL__") }
     var lastArchiveCount by remember { mutableStateOf<Int?>(null) }
     var projectTarget by remember { mutableStateOf<ConversationOrgSummary?>(null) }
+    var showCreateProjectDialog by remember { mutableStateOf(false) }
+    var customProjects by remember { mutableStateOf<List<String>>(emptyList()) }
 
     LaunchedEffect(orgRows) {
         val orgById = orgRows.associateBy { it.conversationId }
@@ -100,7 +108,10 @@ internal fun ConversationProjectsScreen(
         conversations = loaded
     }
 
-    val projects = remember(conversations) { ConversationOrganizationEngine.projectNames(conversations) }
+    val projects = remember(conversations, customProjects) {
+        (ConversationOrganizationEngine.projectNames(conversations) + customProjects).distinct().sorted()
+    }
+    val activeConversations = remember(conversations) { conversations.filter { it.archivedAtMs == null } }
     val archivedCount = remember(conversations) { conversations.count { it.archivedAtMs != null } }
     val visibleList = remember(conversations, selectedFilter) {
         when (selectedFilter) {
@@ -118,6 +129,11 @@ internal fun ConversationProjectsScreen(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.action_back))
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { showCreateProjectDialog = true }) {
+                        Icon(Icons.Rounded.Add, contentDescription = "新建项目分组")
                     }
                 },
             )
@@ -221,59 +237,191 @@ internal fun ConversationProjectsScreen(
                 SmallTitle("对话列表 (${visibleList.size})")
             }
 
-            items(visibleList, key = { it.id }) { item ->
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onOpenConversation(item.id) },
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
+            if (visibleList.isEmpty()) {
+                item(key = "empty_visible") {
+                    Card(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            val emptyTitle = when (selectedFilter) {
+                                "__ALL__" -> "暂无活跃对话"
+                                "__ARCHIVED__" -> "暂无已归档对话"
+                                else -> "项目「$selectedFilter」下暂无对话"
+                            }
+                            val emptyDesc = when (selectedFilter) {
+                                "__ALL__" -> "在主界面发起对话后，可在此按项目分组管理或设置自动归档。"
+                                "__ARCHIVED__" -> "归档的旧对话会显示在这里，你可以随时一键恢复到活跃列表。"
+                                else -> "你可以点击任意对话右侧的文件夹图标将其移入该项目，或切换查看全部活跃对话。"
+                            }
                             Text(
-                                text = item.title,
+                                text = emptyTitle,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Medium,
                                 color = MiuixTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
                             )
-                            val sub = buildList {
-                                item.projectName?.let { add("项目：$it") }
-                                if (item.isPinned) add("已置顶")
-                                if (item.archivedAtMs != null) add("已归档")
-                            }.joinToString(" · ")
-                            if (sub.isNotEmpty()) {
-                                Text(
-                                    text = sub,
-                                    fontSize = 11.sp,
-                                    color = MiuixTheme.colorScheme.primary,
+                            Text(
+                                text = emptyDesc,
+                                fontSize = 12.sp,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                            if (selectedFilter != "__ALL__") {
+                                TextButton(
+                                    text = "查看全部活跃对话",
+                                    onClick = { selectedFilter = "__ALL__" },
+                                    modifier = Modifier.fillMaxWidth(),
                                 )
                             }
                         }
-                        IconButton(onClick = { projectTarget = item }) {
-                            Icon(Icons.Rounded.Folder, contentDescription = null, tint = MiuixTheme.colorScheme.primary)
-                        }
-                        IconButton(onClick = {
-                            scope.launch {
-                                if (item.archivedAtMs == null) {
-                                    ConversationOrganizationRepository.archive(context, item.id)
-                                } else {
-                                    ConversationOrganizationRepository.restore(context, item.id)
+                    }
+                }
+            } else {
+                items(visibleList, key = { it.id }) { item ->
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onOpenConversation(item.id) },
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = item.title,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MiuixTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                val sub = buildList {
+                                    item.projectName?.let { add("项目：$it") }
+                                    if (item.isPinned) add("已置顶")
+                                    if (item.archivedAtMs != null) add("已归档")
+                                }.joinToString(" · ")
+                                if (sub.isNotEmpty()) {
+                                    Text(
+                                        text = sub,
+                                        fontSize = 11.sp,
+                                        color = MiuixTheme.colorScheme.primary,
+                                    )
                                 }
                             }
-                        }) {
-                            Icon(
-                                imageVector = if (item.archivedAtMs == null) Icons.Rounded.Archive else Icons.Rounded.Unarchive,
-                                contentDescription = null,
-                                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            )
+                            IconButton(onClick = { projectTarget = item }) {
+                                Icon(Icons.Rounded.Folder, contentDescription = null, tint = MiuixTheme.colorScheme.primary)
+                            }
+                            IconButton(onClick = {
+                                scope.launch {
+                                    if (item.archivedAtMs == null) {
+                                        ConversationOrganizationRepository.archive(context, item.id)
+                                    } else {
+                                        ConversationOrganizationRepository.restore(context, item.id)
+                                    }
+                                }
+                            }) {
+                                Icon(
+                                    imageVector = if (item.archivedAtMs == null) Icons.Rounded.Archive else Icons.Rounded.Unarchive,
+                                    contentDescription = null,
+                                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                )
+                            }
                         }
                     }
+                }
+            }
+        }
+    }
+
+    if (showCreateProjectDialog) {
+        var newProjectName by remember { mutableStateOf("") }
+        var selectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+        GlassDialog(
+            show = true,
+            backdrop = currentGlassOverlayBackdrop(),
+            title = "新建项目分组",
+            onDismissRequest = { showCreateProjectDialog = false },
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                TextField(
+                    value = newProjectName,
+                    onValueChange = { newProjectName = it },
+                    label = "输入新项目名称",
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (activeConversations.isNotEmpty()) {
+                    Text(
+                        text = "可选：立即归入该项目的对话",
+                        fontSize = 12.sp,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 180.dp)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        activeConversations.forEach { conv ->
+                            val checked = conv.id in selectedIds
+                            val toggle = {
+                                selectedIds = if (checked) selectedIds - conv.id else selectedIds + conv.id
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable(onClick = toggle)
+                                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Checkbox(
+                                    state = ToggleableState(checked),
+                                    onClick = toggle,
+                                )
+                                Text(
+                                    text = conv.title,
+                                    fontSize = 13.sp,
+                                    color = MiuixTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    TextButton(
+                        text = stringResource(R.string.action_cancel),
+                        onClick = { showCreateProjectDialog = false },
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(
+                        text = "创建分组",
+                        colors = ButtonDefaults.textButtonColorsPrimary(),
+                        enabled = newProjectName.isNotBlank(),
+                        onClick = {
+                            val clean = newProjectName.trim()
+                            scope.launch {
+                                selectedIds.forEach { cid ->
+                                    ConversationOrganizationRepository.assignProject(context, cid, clean)
+                                }
+                                if (clean !in customProjects) {
+                                    customProjects = customProjects + clean
+                                }
+                                selectedFilter = clean
+                                showCreateProjectDialog = false
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
                 }
             }
         }
@@ -296,6 +444,18 @@ internal fun ConversationProjectsScreen(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
+                if (projects.isNotEmpty()) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        projects.forEach { existing ->
+                            ProjectChip(existing, projectDraft.trim() == existing) {
+                                projectDraft = existing
+                            }
+                        }
+                    }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     TextButton(
                         text = stringResource(R.string.action_cancel),

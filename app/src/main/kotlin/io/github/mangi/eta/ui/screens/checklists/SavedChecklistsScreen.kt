@@ -1,5 +1,9 @@
 package io.github.mangi.eta.ui.screens.checklists
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -18,11 +22,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -74,6 +80,18 @@ internal fun SavedChecklistsScreen(
     var editing by remember { mutableStateOf<SavedChecklistEntity?>(null) }
     var historyTarget by remember { mutableStateOf<SavedChecklistEntity?>(null) }
     var mergeTarget by remember { mutableStateOf<SavedChecklistEntity?>(null) }
+    var deletingTarget by remember { mutableStateOf<SavedChecklistEntity?>(null) }
+
+    fun copyChecklistBody(item: SavedChecklistEntity) {
+        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        cm?.setPrimaryClip(ClipData.newPlainText(item.title, item.body))
+        Toast.makeText(context, "已复制清单正文到剪贴板", Toast.LENGTH_SHORT).show()
+    }
+
+    fun readClipboardText(): String {
+        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        return cm?.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+    }
 
     Scaffold(
         topBar = {
@@ -172,16 +190,14 @@ internal fun SavedChecklistsScreen(
                                         color = MiuixTheme.colorScheme.primary,
                                     )
                                 }
-                                IconButton(onClick = { mergeTarget = item }) {
-                                    Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = MiuixTheme.colorScheme.primary)
+                                IconButton(onClick = { copyChecklistBody(item) }) {
+                                    Icon(Icons.Rounded.ContentCopy, contentDescription = "复制正文", tint = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                                 }
                                 IconButton(onClick = { historyTarget = item }) {
-                                    Icon(Icons.Rounded.History, contentDescription = null, tint = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                                    Icon(Icons.Rounded.History, contentDescription = "历史版本", tint = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                                 }
-                                IconButton(onClick = {
-                                    scope.launch { SavedChecklistRepository.delete(context, item.id) }
-                                }) {
-                                    Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                                IconButton(onClick = { deletingTarget = item }) {
+                                    Icon(Icons.Rounded.DeleteOutline, contentDescription = "删除清单", tint = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                                 }
                             }
                             Text(
@@ -191,6 +207,30 @@ internal fun SavedChecklistsScreen(
                                 maxLines = 4,
                                 overflow = TextOverflow.Ellipsis,
                             )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                TextButton(
+                                    text = "直接复用",
+                                    onClick = {
+                                        val reusePrompt = buildString {
+                                            appendLine("请直接按以下清单协助我核对或执行：")
+                                            appendLine()
+                                            appendLine("【${item.title}】（v${item.version}）")
+                                            append(item.body.trim())
+                                        }
+                                        onMergeWithAssistant(reusePrompt)
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                )
+                                TextButton(
+                                    text = "AI 合并更新",
+                                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                                    onClick = { mergeTarget = item },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
                         }
                     }
                 }
@@ -261,7 +301,7 @@ internal fun SavedChecklistsScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(260.dp),
+                    .height(280.dp),
             ) {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(revisions.indices.toList()) { idx ->
@@ -276,12 +316,28 @@ internal fun SavedChecklistsScreen(
                                 .padding(10.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            Text(
-                                text = "v${rev.version} · ${rev.title}",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MiuixTheme.colorScheme.onSurface,
-                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    text = "v${rev.version} · ${rev.title}",
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MiuixTheme.colorScheme.onSurface,
+                                    modifier = Modifier.weight(1f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                if (idx == 0) {
+                                    Text(
+                                        text = "当前版本",
+                                        fontSize = 11.sp,
+                                        color = MiuixTheme.colorScheme.primary,
+                                    )
+                                }
+                            }
                             if (changes != null) {
                                 changes.added.forEach { line ->
                                     Text(text = "+ $line", fontSize = 12.sp, color = Color(0xFF2E7D32))
@@ -305,6 +361,24 @@ internal fun SavedChecklistsScreen(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
+                            if (idx > 0) {
+                                TextButton(
+                                    text = "回滚到此版本",
+                                    onClick = {
+                                        scope.launch {
+                                            SavedChecklistRepository.saveRevision(
+                                                context = context,
+                                                title = rev.title,
+                                                body = rev.body,
+                                                id = historyItem.id,
+                                            )
+                                            historyTarget = null
+                                            Toast.makeText(context, "已回滚并保存为新版本", Toast.LENGTH_SHORT).show()
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
                         }
                     }
                 }
@@ -314,7 +388,9 @@ internal fun SavedChecklistsScreen(
 
     val toMerge = mergeTarget
     if (toMerge != null) {
+        var mode by remember(toMerge.id) { mutableIntStateOf(0) } // 0 = 发给 AI 合并, 1 = 粘贴/写回新版本
         var addition by remember(toMerge.id) { mutableStateOf("") }
+        var mergedBody by remember(toMerge.id) { mutableStateOf(toMerge.body) }
         GlassDialog(
             show = true,
             backdrop = currentGlassOverlayBackdrop(),
@@ -322,32 +398,157 @@ internal fun SavedChecklistsScreen(
             onDismissRequest = { mergeTarget = null },
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                TextField(
-                    value = addition,
-                    onValueChange = { addition = it },
-                    label = stringResource(R.string.checklist_merge_placeholder),
-                    maxLines = 4,
-                    modifier = Modifier.fillMaxWidth(),
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ChecklistModeChip(
+                        label = "发给 AI 合并",
+                        selected = mode == 0,
+                        onClick = { mode = 0 },
+                        modifier = Modifier.weight(1f),
+                    )
+                    ChecklistModeChip(
+                        label = "粘贴写回新版本",
+                        selected = mode == 1,
+                        onClick = { mode = 1 },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                if (mode == 0) {
+                    TextField(
+                        value = addition,
+                        onValueChange = { addition = it },
+                        label = stringResource(R.string.checklist_merge_placeholder),
+                        maxLines = 4,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        TextButton(
+                            text = stringResource(R.string.action_cancel),
+                            onClick = { mergeTarget = null },
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(
+                            text = stringResource(R.string.checklist_merge_send),
+                            colors = ButtonDefaults.textButtonColorsPrimary(),
+                            enabled = addition.isNotBlank(),
+                            onClick = {
+                                val prompt = ChecklistEngine.buildMergeUpdatePrompt(toMerge.title, toMerge.body, addition)
+                                mergeTarget = null
+                                onMergeWithAssistant(prompt)
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                } else {
+                    TextButton(
+                        text = "从剪贴板粘贴 AI 合并结果",
+                        onClick = {
+                            val clip = readClipboardText().trim()
+                            if (clip.isNotEmpty()) {
+                                mergedBody = clip
+                            } else {
+                                Toast.makeText(context, "剪贴板为空", Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    TextField(
+                        value = mergedBody,
+                        onValueChange = { mergedBody = it },
+                        label = "合并后的新清单正文",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(170.dp),
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        TextButton(
+                            text = stringResource(R.string.action_cancel),
+                            onClick = { mergeTarget = null },
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(
+                            text = "写回为 v${toMerge.version + 1}",
+                            colors = ButtonDefaults.textButtonColorsPrimary(),
+                            enabled = mergedBody.isNotBlank(),
+                            onClick = {
+                                scope.launch {
+                                    SavedChecklistRepository.saveRevision(
+                                        context = context,
+                                        title = toMerge.title,
+                                        body = mergedBody,
+                                        id = toMerge.id,
+                                    )
+                                    mergeTarget = null
+                                    Toast.makeText(context, "已写回为 v${toMerge.version + 1}", Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    val toDelete = deletingTarget
+    if (toDelete != null) {
+        GlassDialog(
+            show = true,
+            backdrop = currentGlassOverlayBackdrop(),
+            title = "删除清单",
+            onDismissRequest = { deletingTarget = null },
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = "确定要删除清单「${toDelete.title}」及其全部 ${toDelete.version} 个历史版本吗？",
+                    fontSize = 13.sp,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     TextButton(
                         text = stringResource(R.string.action_cancel),
-                        onClick = { mergeTarget = null },
+                        onClick = { deletingTarget = null },
                         modifier = Modifier.weight(1f),
                     )
                     TextButton(
-                        text = stringResource(R.string.checklist_merge_send),
+                        text = "确认删除",
                         colors = ButtonDefaults.textButtonColorsPrimary(),
-                        enabled = addition.isNotBlank(),
                         onClick = {
-                            val prompt = ChecklistEngine.buildMergeUpdatePrompt(toMerge.title, toMerge.body, addition)
-                            mergeTarget = null
-                            onMergeWithAssistant(prompt)
+                            scope.launch {
+                                SavedChecklistRepository.delete(context, toDelete.id)
+                                deletingTarget = null
+                            }
                         },
                         modifier = Modifier.weight(1f),
                     )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ChecklistModeChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(
+                if (selected) MiuixTheme.colorScheme.primary
+                else MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            color = if (selected) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSurface,
+        )
     }
 }
