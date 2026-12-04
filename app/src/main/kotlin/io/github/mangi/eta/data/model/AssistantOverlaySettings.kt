@@ -24,6 +24,7 @@ internal data class AssistantOverlaySettings(
     val floatingBallCardScale: String = FloatingCapsuleCardScale.DEFAULT.wireValue,
     val floatingBallHideAtEdge: Boolean = true,
     val floatingBallHideFullscreen: Boolean = true,
+    val floatingBallShowHideAction: Boolean = true,
     val floatingBallArcEntries: String = FloatingArcSlotCodec.format(FloatingArcSlotCodec.DEFAULT),
     val virtualDisplayAutoMute: Boolean = true,
 ) {

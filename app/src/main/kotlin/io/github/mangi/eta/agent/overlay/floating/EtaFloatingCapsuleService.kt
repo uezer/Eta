@@ -1,21 +1,24 @@
 package io.github.mangi.eta.agent.overlay.floating
 
 import android.app.Activity
-import android.app.ActivityManager
+import android.app.AlarmManager
 import android.app.Application
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.graphics.PixelFormat
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.service.voice.VoiceInteractionSession
 import android.view.Display
@@ -44,6 +47,7 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import io.github.mangi.eta.BuildConfig
+import io.github.mangi.eta.EtaApp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.accessibility.AgentAccessibilityService
 import io.github.mangi.eta.agent.runtime.ipc.AgentRuntimeClient
@@ -66,6 +70,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -157,7 +162,7 @@ internal class EtaFloatingCapsuleService : Service(), LifecycleOwner, SavedState
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
         activeInstance = this
         ensureForegroundNotification()
-        mainActivityForeground = isProcessActivityForeground()
+        mainActivityForeground = EtaApp.isMainActivityResumed
         runCatching {
             application?.registerActivityLifecycleCallbacks(activityLifecycleCallbacks)
             activityCallbacksRegistered = true
@@ -188,6 +193,7 @@ internal class EtaFloatingCapsuleService : Service(), LifecycleOwner, SavedState
         when (intent?.action) {
             ACTION_STOP, ACTION_HIDE -> {
                 debugDemoMode = false
+                cancelRestartFallback(applicationContext)
                 VirtualDisplayController.setDebugDemoSnapshot(false)
                 removeAllWindows()
                 stopForegroundSafely()
@@ -295,6 +301,16 @@ internal class EtaFloatingCapsuleService : Service(), LifecycleOwner, SavedState
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        super.onTaskRemoved(rootIntent)
+        mainActivityForeground = false
+        if ((settingsState.value.isFloatingBallActive || debugDemoMode) && Settings.canDrawOverlays(this)) {
+            ensureForegroundNotification()
+            refreshBallVisibility()
+            scheduleRestartFallback(applicationContext)
+        }
+    }
+
     override fun onDestroy() {
         activeInstance = null
         mainHandler.removeCallbacks(tuckRunnable)
@@ -333,7 +349,15 @@ internal class EtaFloatingCapsuleService : Service(), LifecycleOwner, SavedState
                 .setOngoing(true)
                 .setCategory(Notification.CATEGORY_SERVICE)
                 .build()
-            startForeground(FG_NOTIFICATION_ID, notification)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startForeground(
+                    FG_NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE,
+                )
+            } else {
+                startForeground(FG_NOTIFICATION_ID, notification)
+            }
             foregroundStarted = true
         }.onFailure { throwable ->
             AndroidAgentLogger.warn("Floating capsule startForeground skipped: ${throwable.safeLogType()}")
@@ -346,11 +370,7 @@ internal class EtaFloatingCapsuleService : Service(), LifecycleOwner, SavedState
         runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
     }
 
-    private fun isProcessActivityForeground(): Boolean = runCatching {
-        val info = ActivityManager.RunningAppProcessInfo()
-        ActivityManager.getMyMemoryState(info)
-        info.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
-    }.getOrDefault(false)
+
 
     private fun startActiveRunsPolling() {
         pollJob?.cancel()
@@ -719,6 +739,7 @@ internal class EtaFloatingCapsuleService : Service(), LifecycleOwner, SavedState
                 screenHeight = screenH,
                 activeRunCount = activeRunsState.value.size,
                 customSlots = settingsState.value.resolvedArcSlots,
+                showHideAction = settingsState.value.floatingBallShowHideAction,
                 closing = arcClosingState.value,
                 onAction = { action ->
                     pendingAction = action
@@ -1029,6 +1050,61 @@ internal class EtaFloatingCapsuleService : Service(), LifecycleOwner, SavedState
             }
         }
 
+        private const val RESTART_REQUEST_CODE = 4206
+        private const val RESTART_FALLBACK_DELAY_MS = 1_200L
+        private val syncScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+        fun syncFromStoredSettings(context: Context) {
+            val appContext = context.applicationContext
+            syncScope.launch {
+                val enabled = runCatching {
+                    RuntimeConfigRepository.assistantOverlaySettingsFlow().first().isFloatingBallActive
+                }.getOrDefault(false)
+                if (enabled) {
+                    withContext(Dispatchers.Main) {
+                        syncWithSettings(appContext, enabled = true)
+                    }
+                }
+            }
+        }
+
+        private fun cancelRestartFallback(context: Context) {
+            val appContext = context.applicationContext
+            val restartIntent = Intent(appContext, EtaFloatingCapsuleService::class.java).apply {
+                action = ACTION_START
+            }
+            val flags = PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+            val pendingIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                PendingIntent.getForegroundService(appContext, RESTART_REQUEST_CODE, restartIntent, flags)
+            } else {
+                PendingIntent.getService(appContext, RESTART_REQUEST_CODE, restartIntent, flags)
+            } ?: return
+            val alarmManager = appContext.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
+            runCatching { alarmManager?.cancel(pendingIntent) }
+            runCatching { pendingIntent.cancel() }
+        }
+
+        private fun scheduleRestartFallback(context: Context) {
+            val appContext = context.applicationContext
+            val restartIntent = Intent(appContext, EtaFloatingCapsuleService::class.java).apply {
+                action = ACTION_START
+            }
+            val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            val pendingIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                PendingIntent.getForegroundService(appContext, RESTART_REQUEST_CODE, restartIntent, flags)
+            } else {
+                PendingIntent.getService(appContext, RESTART_REQUEST_CODE, restartIntent, flags)
+            }
+            val alarmManager = appContext.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+            runCatching {
+                alarmManager.set(
+                    AlarmManager.ELAPSED_REALTIME,
+                    SystemClock.elapsedRealtime() + RESTART_FALLBACK_DELAY_MS,
+                    pendingIntent,
+                )
+            }
+        }
+
         fun syncWithSettings(context: Context, enabled: Boolean) {
             val appContext = context.applicationContext
             val intent = Intent(appContext, EtaFloatingCapsuleService::class.java)
@@ -1040,6 +1116,7 @@ internal class EtaFloatingCapsuleService : Service(), LifecycleOwner, SavedState
                     runCatching { appContext.startService(intent) }
                 }
             } else {
+                cancelRestartFallback(appContext)
                 runCatching { appContext.stopService(intent) }
             }
         }

@@ -423,6 +423,18 @@ internal fun AssistantOverlaySettingsScreen(
                     },
                 )
                 SwitchPreference(
+                    title = stringResource(R.string.floating_capsule_show_hide_action_title),
+                    summary = stringResource(R.string.floating_capsule_show_hide_action_summary),
+                    checked = overlaySettings.floatingBallShowHideAction,
+                    onCheckedChange = { checked ->
+                        scope.launch {
+                            RuntimeConfigRepository.setAssistantOverlaySettings(
+                                overlaySettings.copy(floatingBallShowHideAction = checked),
+                            )
+                        }
+                    },
+                )
+                SwitchPreference(
                     title = stringResource(R.string.floating_capsule_tile_toggle_title),
                     summary = stringResource(R.string.floating_capsule_tile_toggle_summary),
                     checked = quickSettingsTileEnabled,

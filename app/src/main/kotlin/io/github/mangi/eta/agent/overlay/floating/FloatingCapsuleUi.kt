@@ -267,6 +267,7 @@ internal fun FloatingCapsuleArcOverlay(
     screenHeight: Int,
     activeRunCount: Int,
     customSlots: List<FloatingArcAction> = FloatingArcSlotCodec.DEFAULT,
+    showHideAction: Boolean = true,
     closing: Boolean,
     onAction: (FloatingArcAction) -> Unit,
     onRequestClose: () -> Unit,
@@ -277,8 +278,8 @@ internal fun FloatingCapsuleArcOverlay(
     val bottomBound = (screenHeight - with(density) { 48.dp.roundToPx() }).coerceAtLeast(topBound + 1)
     val buttonPx = with(density) { FloatingCapsuleGeometry.BUTTON_DP.dp.roundToPx() }
     val labelGapPx = with(density) { 8.dp.roundToPx() }
-    val actions = remember(customSlots, activeRunCount) {
-        FloatingArcSlotCodec.buildArcActions(customSlots, activeRunCount)
+    val actions = remember(customSlots, activeRunCount, showHideAction) {
+        FloatingArcSlotCodec.buildArcActions(customSlots, activeRunCount, showHideAction)
     }
 
     val slots = remember(actions, edgeRight, anchorX, anchorY, screenHeight, density.density) {

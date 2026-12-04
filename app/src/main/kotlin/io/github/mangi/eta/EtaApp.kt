@@ -1,14 +1,18 @@
 package io.github.mangi.eta
 
+import android.app.Activity
 import android.app.Application
 import android.content.ComponentCallbacks2
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import io.github.libxposed.service.XposedService
 import io.github.libxposed.service.XposedServiceHelper
 import io.github.mangi.eta.agent.browser.BrowserSessionRegistry
+import io.github.mangi.eta.agent.overlay.floating.EtaFloatingCapsuleService
 import io.github.mangi.eta.config.Prefs
 import io.github.mangi.eta.core.AppStrings
+import io.github.mangi.eta.ui.MainActivity
 import java.util.concurrent.CopyOnWriteArraySet
 
 /**
@@ -35,7 +39,35 @@ class EtaApp : Application(), XposedServiceHelper.OnServiceListener {
             return
         }
         container = AppContainer(this).also(AppContainer::initialize)
+        registerActivityLifecycleCallbacks(
+            object : ActivityLifecycleCallbacks {
+                override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+                override fun onActivityStarted(activity: Activity) = Unit
+                override fun onActivityResumed(activity: Activity) {
+                    if (activity is MainActivity) {
+                        isMainActivityResumed = true
+                    }
+                }
+
+                override fun onActivityPaused(activity: Activity) {
+                    if (activity is MainActivity) {
+                        isMainActivityResumed = false
+                    }
+                }
+
+                override fun onActivityStopped(activity: Activity) = Unit
+                override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+                override fun onActivityDestroyed(activity: Activity) {
+                    if (activity is MainActivity) {
+                        isMainActivityResumed = false
+                    }
+                }
+            },
+        )
         XposedServiceHelper.registerListener(this)
+        mainHandler.post {
+            EtaFloatingCapsuleService.syncFromStoredSettings(this)
+        }
     }
 
     override fun onTrimMemory(level: Int) {
@@ -63,6 +95,10 @@ class EtaApp : Application(), XposedServiceHelper.OnServiceListener {
     companion object {
         @Volatile
         var serviceInstance: XposedService? = null
+            private set
+
+        @Volatile
+        var isMainActivityResumed: Boolean = false
             private set
 
         private val listeners = CopyOnWriteArraySet<ServiceStateListener>()

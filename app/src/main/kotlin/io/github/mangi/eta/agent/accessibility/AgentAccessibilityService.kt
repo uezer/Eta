@@ -77,6 +77,10 @@ class AgentAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         serviceToken = SERVICE_TOKENS.incrementAndGet()
         instance = this
+        mainHandler.post {
+            io.github.mangi.eta.agent.overlay.floating.EtaFloatingCapsuleService
+                .syncFromStoredSettings(applicationContext)
+        }
     }
 
     override fun onUnbind(intent: Intent?): Boolean {

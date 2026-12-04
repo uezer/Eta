@@ -1640,6 +1640,8 @@
     <string name="floating_capsule_hide_at_edge_summary">Shrink to a compact edge tab after 3s of inactivity</string>
     <string name="floating_capsule_hide_fullscreen_title">Hide in fullscreen</string>
     <string name="floating_capsule_hide_fullscreen_summary">Automatically hide while watching videos or playing fullscreen games</string>
+    <string name="floating_capsule_show_hide_action_title">Show "Hide" button in menu</string>
+    <string name="floating_capsule_show_hide_action_summary">Turn off to remove the bottom Hide button from the expanded menu and prevent accidental taps</string>
     <string name="floating_capsule_tile_toggle_title">Quick Settings tile</string>
     <string name="floating_capsule_tile_toggle_summary">Allow adding an Eta capsule toggle tile to the system Quick Settings shade</string>
     <string name="floating_capsule_tile_label">Eta Capsule</string>

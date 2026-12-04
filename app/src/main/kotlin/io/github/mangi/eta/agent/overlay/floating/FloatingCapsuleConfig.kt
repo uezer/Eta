@@ -89,18 +89,20 @@ internal object FloatingArcSlotCodec {
     fun buildArcActions(
         customSlots: List<FloatingArcAction>,
         activeRunCount: Int,
+        showHideAction: Boolean = true,
     ): List<FloatingArcAction> {
         val four = if (customSlots.size == SLOT_COUNT && customSlots.distinct().size == SLOT_COUNT) {
             customSlots
         } else {
             DEFAULT
         }
-        return if (activeRunCount > 0) {
+        val base = if (activeRunCount > 0) {
             val rest = four.filter { it != FloatingArcAction.PROGRESS }
-            listOf(FloatingArcAction.PROGRESS) + rest + FloatingArcAction.HIDE
+            listOf(FloatingArcAction.PROGRESS) + rest
         } else {
-            four + FloatingArcAction.HIDE
+            four
         }
+        return if (showHideAction) base + FloatingArcAction.HIDE else base
     }
 }
 

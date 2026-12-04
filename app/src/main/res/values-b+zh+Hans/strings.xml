@@ -1621,6 +1621,8 @@
     <string name="floating_capsule_hide_at_edge_summary">3 秒无操作自动收成贴边半圆，减少画面遮挡</string>
     <string name="floating_capsule_hide_fullscreen_title">全屏时自动隐藏</string>
     <string name="floating_capsule_hide_fullscreen_summary">全屏看视频或玩游戏时自动隐藏悬浮胶囊</string>
+    <string name="floating_capsule_show_hide_action_title">展开菜单显示“隐藏”按钮</string>
+    <string name="floating_capsule_show_hide_action_summary">关闭后点开悬浮球不再显示底部的“隐藏”入口，防止误触关闭悬浮球</string>
     <string name="floating_capsule_tile_toggle_title">允许添加到快捷设置</string>
     <string name="floating_capsule_tile_toggle_summary">在系统下拉控制中心添加「Eta 悬浮胶囊」一键开关磁贴</string>
     <string name="floating_capsule_tile_label">Eta 悬浮胶囊</string>
