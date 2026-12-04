@@ -1,13 +1,24 @@
 package io.github.mangi.eta.agent.overlay.floating
 
+import android.app.Activity
+import android.app.ActivityManager
+import android.app.Application
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.app.Service
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.PixelFormat
+import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.provider.Settings
+import android.service.voice.VoiceInteractionSession
+import android.view.Display
 import android.view.Gravity
 import android.view.View
 import android.view.WindowInsets
@@ -22,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -33,10 +45,12 @@ import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import io.github.mangi.eta.BuildConfig
 import io.github.mangi.eta.R
+import io.github.mangi.eta.agent.accessibility.AgentAccessibilityService
 import io.github.mangi.eta.agent.runtime.ipc.AgentRuntimeClient
 import io.github.mangi.eta.agent.runtime.ipc.AgentRuntimeWire
 import io.github.mangi.eta.agent.virtualdisplay.VirtualDisplayController
 import io.github.mangi.eta.agent.voice.EtaAssistantOverlayService
+import io.github.mangi.eta.agent.voice.EtaAssistantScreenContexts
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.core.safeLogType
 import io.github.mangi.eta.data.model.AppearanceSettings
@@ -93,6 +107,32 @@ internal class EtaFloatingCapsuleService : Service(), LifecycleOwner, SavedState
     private var openArcAfterCardClose: Boolean = false
     private var pollJob: Job? = null
     private var debugDemoMode: Boolean = false
+    private var foregroundStarted: Boolean = false
+    private var mainActivityForeground: Boolean = false
+    private var activityCallbacksRegistered: Boolean = false
+
+    private val activityLifecycleCallbacks = object : Application.ActivityLifecycleCallbacks {
+        override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+        override fun onActivityStarted(activity: Activity) = Unit
+        override fun onActivityResumed(activity: Activity) {
+            if (activity is MainActivity) {
+                mainActivityForeground = true
+                refreshBallVisibility()
+            }
+        }
+
+        override fun onActivityPaused(activity: Activity) {
+            if (activity is MainActivity) {
+                mainActivityForeground = false
+                refreshBallVisibility()
+            }
+        }
+
+        override fun onActivityStopped(activity: Activity) = Unit
+        override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+        override fun onActivityDestroyed(activity: Activity) = Unit
+    }
+
     private val tuckRunnable = Runnable {
         if (!arcExpandedState.value && !taskCardExpandedState.value) {
             if (settingsState.value.floatingBallHideAtEdge) {
@@ -116,6 +156,12 @@ internal class EtaFloatingCapsuleService : Service(), LifecycleOwner, SavedState
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
         activeInstance = this
+        ensureForegroundNotification()
+        mainActivityForeground = isProcessActivityForeground()
+        runCatching {
+            application?.registerActivityLifecycleCallbacks(activityLifecycleCallbacks)
+            activityCallbacksRegistered = true
+        }
 
         scope.launch {
             RuntimeConfigRepository.assistantOverlaySettingsFlow().collect { settings ->
@@ -125,8 +171,9 @@ internal class EtaFloatingCapsuleService : Service(), LifecycleOwner, SavedState
                 if (!settings.floatingBallHideAtEdge && tuckedAtEdgeState.value) {
                     tuckedAtEdgeState.value = false
                 }
-                if (!settings.isFloatingBallActive) {
+                if (!settings.isFloatingBallActive && !debugDemoMode) {
                     removeAllWindows()
+                    stopForegroundSafely()
                     stopSelf()
                 } else {
                     refreshBallVisibility()
@@ -137,11 +184,13 @@ internal class EtaFloatingCapsuleService : Service(), LifecycleOwner, SavedState
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        ensureForegroundNotification()
         when (intent?.action) {
             ACTION_STOP, ACTION_HIDE -> {
                 debugDemoMode = false
                 VirtualDisplayController.setDebugDemoSnapshot(false)
                 removeAllWindows()
+                stopForegroundSafely()
                 stopSelf()
                 return START_NOT_STICKY
             }
@@ -220,6 +269,12 @@ internal class EtaFloatingCapsuleService : Service(), LifecycleOwner, SavedState
                     VirtualDisplayController.setDebugDemoSnapshot(false)
                     if (taskCardView != null) finishDismissTaskCard()
                     if (arcView != null) finishDismissArcMenu()
+                    if (!settingsState.value.isFloatingBallActive) {
+                        removeAllWindows()
+                        stopForegroundSafely()
+                        stopSelf()
+                        return START_NOT_STICKY
+                    }
                     refreshBallVisibility()
                 }
                 return START_STICKY
@@ -227,6 +282,7 @@ internal class EtaFloatingCapsuleService : Service(), LifecycleOwner, SavedState
             else -> {
                 if (!Settings.canDrawOverlays(this)) {
                     AndroidAgentLogger.warn("Floating capsule start skipped: missing overlay permission")
+                    stopForegroundSafely()
                     stopSelf()
                     return START_NOT_STICKY
                 }
@@ -243,13 +299,58 @@ internal class EtaFloatingCapsuleService : Service(), LifecycleOwner, SavedState
         activeInstance = null
         mainHandler.removeCallbacks(tuckRunnable)
         pollJob?.cancel()
+        if (activityCallbacksRegistered) {
+            runCatching { application?.unregisterActivityLifecycleCallbacks(activityLifecycleCallbacks) }
+            activityCallbacksRegistered = false
+        }
         removeAllWindows()
+        stopForegroundSafely()
         scope.cancel()
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
         super.onDestroy()
     }
+
+    private fun ensureForegroundNotification() {
+        if (foregroundStarted) return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        runCatching {
+            val nm = getSystemService(NotificationManager::class.java)
+            nm?.createNotificationChannel(
+                NotificationChannel(
+                    FG_CHANNEL_ID,
+                    getString(R.string.floating_capsule_title),
+                    NotificationManager.IMPORTANCE_MIN,
+                ).apply {
+                    setShowBadge(false)
+                    setSound(null, null)
+                },
+            )
+            val notification = Notification.Builder(this, FG_CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle(getString(R.string.floating_capsule_title))
+                .setOngoing(true)
+                .setCategory(Notification.CATEGORY_SERVICE)
+                .build()
+            startForeground(FG_NOTIFICATION_ID, notification)
+            foregroundStarted = true
+        }.onFailure { throwable ->
+            AndroidAgentLogger.warn("Floating capsule startForeground skipped: ${throwable.safeLogType()}")
+        }
+    }
+
+    private fun stopForegroundSafely() {
+        if (!foregroundStarted) return
+        foregroundStarted = false
+        runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
+    }
+
+    private fun isProcessActivityForeground(): Boolean = runCatching {
+        val info = ActivityManager.RunningAppProcessInfo()
+        ActivityManager.getMyMemoryState(info)
+        info.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+    }.getOrDefault(false)
 
     private fun startActiveRunsPolling() {
         pollJob?.cancel()
@@ -291,13 +392,18 @@ internal class EtaFloatingCapsuleService : Service(), LifecycleOwner, SavedState
     }
 
     private fun refreshBallVisibility() {
+        val cardOrArcExpanded = taskCardExpandedState.value || arcExpandedState.value
+        if (!debugDemoMode && mainActivityForeground && !cardOrArcExpanded) {
+            ballView?.visibility = View.GONE
+            return
+        }
         val settings = settingsState.value
-        val shouldShow = FloatingCapsuleVisibilityPolicy.shouldShowCapsule(
+        val shouldShow = debugDemoMode || FloatingCapsuleVisibilityPolicy.shouldShowCapsule(
             mode = settings.resolvedFloatingBallMode,
             activeRunCount = activeRunsState.value.size,
             isFullscreen = isSystemFullscreen(),
             hideFullscreen = settings.floatingBallHideFullscreen,
-            cardExpanded = taskCardExpandedState.value || arcExpandedState.value,
+            cardExpanded = cardOrArcExpanded,
         )
         if (!shouldShow) {
             ballView?.visibility = View.GONE
@@ -494,6 +600,8 @@ internal class EtaFloatingCapsuleService : Service(), LifecycleOwner, SavedState
                     openArcAfterCardClose = true
                     taskCardClosingState.value = true
                 },
+                onDragCard = { _, _ -> /* 卡片偏移由 FloatingTaskCardOverlay 内部维护并回传 */ },
+                onHideCapsule = { disableAndStopCapsule() },
                 onRequestClose = { taskCardClosingState.value = true },
                 onClosed = { finishDismissTaskCard() },
             )
@@ -658,24 +766,21 @@ internal class EtaFloatingCapsuleService : Service(), LifecycleOwner, SavedState
                     openActiveTasksActivity()
                 }
             }
-            FloatingArcAction.ASK_SCREEN,
+            FloatingArcAction.ASK_SCREEN -> launchAskScreenAssistant()
             FloatingArcAction.VOICE,
             FloatingArcAction.TYPE,
             -> {
-                val inputMode = when (action) {
-                    FloatingArcAction.ASK_SCREEN -> EtaAssistantOverlayService.INPUT_MODE_ASK_SCREEN
-                    FloatingArcAction.VOICE -> EtaAssistantOverlayService.INPUT_MODE_VOICE
-                    FloatingArcAction.TYPE -> EtaAssistantOverlayService.INPUT_MODE_TEXT
-                    else -> EtaAssistantOverlayService.INPUT_MODE_VOICE
+                val inputMode = if (action == FloatingArcAction.TYPE) {
+                    EtaAssistantOverlayService.INPUT_MODE_TEXT
+                } else {
+                    EtaAssistantOverlayService.INPUT_MODE_VOICE
                 }
-                runCatching {
-                    startService(
-                        Intent(this, EtaAssistantOverlayService::class.java).apply {
-                            this.action = EtaAssistantOverlayService.ACTION_SHOW
-                            putExtra(EtaAssistantOverlayService.EXTRA_INPUT_MODE, inputMode)
-                        },
-                    )
-                }
+                startAssistantOverlay(
+                    Intent(this, EtaAssistantOverlayService::class.java).apply {
+                        this.action = EtaAssistantOverlayService.ACTION_SHOW
+                        putExtra(EtaAssistantOverlayService.EXTRA_INPUT_MODE, inputMode)
+                    },
+                )
             }
             FloatingArcAction.OPEN_APP -> {
                 startActivity(
@@ -684,19 +789,81 @@ internal class EtaFloatingCapsuleService : Service(), LifecycleOwner, SavedState
                     },
                 )
             }
-            FloatingArcAction.HIDE -> {
-                scope.launch {
-                    RuntimeConfigRepository.setAssistantOverlaySettings(
-                        settingsState.value.copy(
-                            floatingBallEnabled = false,
-                            floatingBallMode = FloatingCapsuleMode.OFF.wireValue,
-                        ),
-                    )
-                }
-                removeAllWindows()
-                stopSelf()
-            }
+            FloatingArcAction.HIDE -> disableAndStopCapsule()
         }
+    }
+
+    private fun launchAskScreenAssistant() {
+        ballView?.visibility = View.GONE
+        scope.launch {
+            delay(120L)
+            val captured = withContext(Dispatchers.IO) {
+                captureCurrentScreenContextForAsk()
+            }
+            val intent = Intent(this@EtaFloatingCapsuleService, EtaAssistantOverlayService::class.java).apply {
+                action = EtaAssistantOverlayService.ACTION_SHOW
+                putExtra(
+                    EtaAssistantOverlayService.EXTRA_INPUT_MODE,
+                    EtaAssistantOverlayService.INPUT_MODE_ASK_SCREEN,
+                )
+                captured?.first?.let { putExtra(EtaAssistantOverlayService.EXTRA_SCREEN_CONTEXT_ID, it) }
+                captured?.second?.let { putExtra(EtaAssistantOverlayService.EXTRA_SCREEN_TEXT, it) }
+            }
+            startAssistantOverlay(intent)
+            refreshBallVisibility()
+        }
+    }
+
+    private fun captureCurrentScreenContextForAsk(): Pair<String, String?>? {
+        val a11y = AgentAccessibilityService.current() ?: return null
+        val snapshot = runCatching { a11y.captureNodeSnapshot(maxNodes = 80) }.getOrNull()
+        val pkg = snapshot?.packageName?.takeIf { it.isNotBlank() }
+            ?: runCatching { a11y.currentPackageName() }.getOrNull()
+        val screenText = snapshot?.nodes
+            ?.asSequence()
+            ?.mapNotNull { node ->
+                node.text.trim().ifBlank { node.desc.trim() }.takeIf { it.isNotBlank() }
+            }
+            ?.distinct()
+            ?.joinToString("\n")
+            ?.take(4_000)
+            ?.takeIf { it.isNotBlank() }
+        val shot = runCatching {
+            a11y.captureDisplayScreenshot(Display.DEFAULT_DISPLAY).bitmap
+        }.getOrNull()
+        val foregroundApps = pkg?.let { listOf(ComponentName(it, "")) }.orEmpty()
+        val ctx = EtaAssistantScreenContexts.begin(
+            flags = if (shot != null) VoiceInteractionSession.SHOW_WITH_SCREENSHOT else 0,
+            foregroundApps = foregroundApps,
+        )
+        if (shot != null) {
+            ctx.acceptScreenshot(shot)
+        }
+        return ctx.id to screenText
+    }
+
+    private fun startAssistantOverlay(intent: Intent) {
+        runCatching {
+            ContextCompat.startForegroundService(this, intent)
+        }.onFailure {
+            runCatching { startService(intent) }
+        }
+    }
+
+    private fun disableAndStopCapsule() {
+        debugDemoMode = false
+        VirtualDisplayController.setDebugDemoSnapshot(false)
+        scope.launch {
+            RuntimeConfigRepository.setAssistantOverlaySettings(
+                settingsState.value.copy(
+                    floatingBallEnabled = false,
+                    floatingBallMode = FloatingCapsuleMode.OFF.wireValue,
+                ),
+            )
+        }
+        removeAllWindows()
+        stopForegroundSafely()
+        stopSelf()
     }
 
     private fun openConversationOrTasksActivity(conversationId: String) {
@@ -809,6 +976,8 @@ internal class EtaFloatingCapsuleService : Service(), LifecycleOwner, SavedState
         const val DEBUG_STATE_WAITING = "waiting"
         const val DEBUG_STATE_PAUSED = "paused"
 
+        private const val FG_CHANNEL_ID = "eta_floating_capsule"
+        private const val FG_NOTIFICATION_ID = 4205
         private const val BALL_SIZE_DP = 48
         private const val EDGE_TAB_WIDTH_DP = 20
         private const val EDGE_TAB_HEIGHT_DP = 40
@@ -862,18 +1031,16 @@ internal class EtaFloatingCapsuleService : Service(), LifecycleOwner, SavedState
 
         fun syncWithSettings(context: Context, enabled: Boolean) {
             val appContext = context.applicationContext
+            val intent = Intent(appContext, EtaFloatingCapsuleService::class.java)
             if (enabled && Settings.canDrawOverlays(appContext)) {
+                intent.action = ACTION_START
                 runCatching {
-                    appContext.startService(
-                        Intent(appContext, EtaFloatingCapsuleService::class.java).apply {
-                            action = ACTION_START
-                        },
-                    )
+                    ContextCompat.startForegroundService(appContext, intent)
+                }.onFailure {
+                    runCatching { appContext.startService(intent) }
                 }
             } else {
-                runCatching {
-                    appContext.stopService(Intent(appContext, EtaFloatingCapsuleService::class.java))
-                }
+                runCatching { appContext.stopService(intent) }
             }
         }
     }

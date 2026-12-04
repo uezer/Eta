@@ -5,27 +5,47 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.mangi.eta.BuildConfig
 import io.github.mangi.eta.EtaApp
@@ -51,6 +71,7 @@ import io.github.mangi.eta.ui.model.AgentModelPickerProjector
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
@@ -65,6 +86,7 @@ internal fun AssistantOverlaySettingsScreen(
     onOpenActiveTasks: () -> Unit = {},
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
     val providers by ProviderRepository.providersFlow().collectAsStateWithLifecycle(initialValue = emptyList())
     val primaryProviderId by RuntimeConfigRepository.selectedProviderIdFlow().collectAsStateWithLifecycle(initialValue = null)
@@ -87,9 +109,41 @@ internal fun AssistantOverlaySettingsScreen(
     var quickSettingsTileEnabled by remember {
         mutableStateOf(EtaFloatingCapsuleTileService.isAvailable(context))
     }
+    var pendingMode by remember { mutableStateOf<FloatingCapsuleMode?>(null) }
 
     LaunchedEffect(Unit) {
         RuntimeConfigRepository.ensureDefaults(EtaApp.serviceInstance)
+    }
+
+    val latestOverlaySettings by rememberUpdatedState(overlaySettings)
+    val applyCapsuleMode: (FloatingCapsuleMode) -> Unit = { mode ->
+        val active = mode != FloatingCapsuleMode.OFF
+        scope.launch {
+            RuntimeConfigRepository.setAssistantOverlaySettings(
+                latestOverlaySettings.copy(
+                    floatingBallEnabled = active,
+                    floatingBallMode = mode.wireValue,
+                ),
+            )
+            EtaFloatingCapsuleService.syncWithSettings(context, active)
+        }
+    }
+
+    // 悬浮窗授权页返回时自动复检权限并应用之前选中的模式
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                val target = pendingMode
+                if (target != null) {
+                    pendingMode = null
+                    if (Settings.canDrawOverlays(context)) {
+                        applyCapsuleMode(target)
+                    }
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     val pickerState = remember(providers, primaryProviderId, primaryModelId) {
@@ -169,37 +223,29 @@ internal fun AssistantOverlaySettingsScreen(
     }
 
     val overlayPermissionPrompt = stringResource(R.string.floating_capsule_permission_needed)
-    val modeEntries = FloatingCapsuleMode.entries
-    val modeLabels = listOf(
-        stringResource(R.string.floating_capsule_mode_off),
-        stringResource(R.string.floating_capsule_mode_tasks),
-        stringResource(R.string.floating_capsule_mode_always),
-    )
-    val selectedModeIndex = modeEntries.indexOf(overlaySettings.resolvedFloatingBallMode).coerceAtLeast(0)
+    val openOverlayPermissionSettings: () -> Unit = {
+        Toast.makeText(context, overlayPermissionPrompt, Toast.LENGTH_SHORT).show()
+        runCatching {
+            context.startActivity(
+                Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:${context.packageName}"),
+                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
+    }
 
-    val onModeChange: (Int) -> Unit = { index ->
-        val nextMode = modeEntries.getOrElse(index) { FloatingCapsuleMode.OFF }
+    val currentMode = overlaySettings.resolvedFloatingBallMode
+    val capsuleEnabled = currentMode != FloatingCapsuleMode.OFF
+
+    val onSelectMode: (FloatingCapsuleMode) -> Unit = { nextMode ->
         val active = nextMode != FloatingCapsuleMode.OFF
         if (active && !Settings.canDrawOverlays(context)) {
-            Toast.makeText(context, overlayPermissionPrompt, Toast.LENGTH_SHORT).show()
-            runCatching {
-                context.startActivity(
-                    Intent(
-                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                        Uri.parse("package:${context.packageName}"),
-                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                )
-            }
+            pendingMode = nextMode
+            openOverlayPermissionSettings()
         } else {
-            scope.launch {
-                RuntimeConfigRepository.setAssistantOverlaySettings(
-                    overlaySettings.copy(
-                        floatingBallEnabled = active,
-                        floatingBallMode = nextMode.wireValue,
-                    ),
-                )
-                EtaFloatingCapsuleService.syncWithSettings(context, active)
-            }
+            pendingMode = null
+            applyCapsuleMode(nextMode)
         }
     }
 
@@ -268,32 +314,37 @@ internal fun AssistantOverlaySettingsScreen(
             ) { _ ->
                 ArcEntriesPickerContent(
                     selectedSlots = currentArcSlots,
-                    onToggleSlot = { candidate ->
-                        val next = currentArcSlots.toMutableList()
-                        if (candidate in next) {
-                            if (next.size > FloatingArcSlotCodec.SLOT_COUNT) {
-                                next.remove(candidate)
-                            }
-                        } else {
-                            if (next.size >= FloatingArcSlotCodec.SLOT_COUNT) {
-                                next.removeAt(next.lastIndex)
-                            }
-                            next.add(candidate)
-                        }
-                        if (next.size == FloatingArcSlotCodec.SLOT_COUNT) {
-                            scope.launch {
-                                RuntimeConfigRepository.setAssistantOverlaySettings(
-                                    overlaySettings.copy(
-                                        floatingBallArcEntries = FloatingArcSlotCodec.format(next),
-                                    ),
-                                )
-                            }
+                    onUpdateSlots = { updated ->
+                        scope.launch {
+                            RuntimeConfigRepository.setAssistantOverlaySettings(
+                                overlaySettings.copy(
+                                    floatingBallArcEntries = FloatingArcSlotCodec.format(updated),
+                                ),
+                            )
                         }
                     },
                 )
             }
         },
     ) {
+        item(key = "floating_capsule_mode_group") {
+            SmallTitle(stringResource(R.string.floating_capsule_mode_title))
+            Card(
+                modifier = Modifier
+                    .padding(horizontal = 12.dp)
+                    .padding(bottom = 12.dp),
+            ) {
+                FloatingCapsuleMode.entries.forEach { mode ->
+                    CapsuleModeRadioRow(
+                        title = modeTitle(mode),
+                        subtitle = modeSubtitle(mode),
+                        selected = mode == currentMode,
+                        onClick = { onSelectMode(mode) },
+                    )
+                }
+            }
+        }
+
         item(key = "floating_capsule_group") {
             SmallTitle(stringResource(R.string.floating_capsule_settings_group))
             Card(
@@ -301,46 +352,52 @@ internal fun AssistantOverlaySettingsScreen(
                     .padding(horizontal = 12.dp)
                     .padding(bottom = 12.dp),
             ) {
-                GlassDropdownPreference(
-                    title = stringResource(R.string.floating_capsule_mode_title),
-                    items = modeLabels,
-                    selectedIndex = selectedModeIndex,
-                    backdrop = currentGlassOverlayBackdrop(),
-                    onSelectedIndexChange = onModeChange,
-                )
                 ArrowPreference(
                     title = stringResource(R.string.floating_capsule_arc_entries_title),
                     summary = arcSummary,
                     onClick = { showArcEntriesSheet = true },
                 )
-                GlassDropdownPreference(
-                    title = stringResource(R.string.floating_capsule_idle_opacity_title),
-                    items = opacityLabels,
-                    selectedIndex = selectedOpacityIndex,
-                    backdrop = currentGlassOverlayBackdrop(),
-                    onSelectedIndexChange = { idx ->
-                        val chosen = opacityEntries.getOrElse(idx) { FloatingCapsuleIdleOpacity.DEFAULT }
-                        scope.launch {
-                            RuntimeConfigRepository.setAssistantOverlaySettings(
-                                overlaySettings.copy(floatingBallIdleOpacity = chosen.percent),
-                            )
-                        }
-                    },
-                )
-                GlassDropdownPreference(
-                    title = stringResource(R.string.floating_capsule_card_size_title),
-                    items = scaleLabels,
-                    selectedIndex = selectedScaleIndex,
-                    backdrop = currentGlassOverlayBackdrop(),
-                    onSelectedIndexChange = { idx ->
-                        val chosen = scaleEntries.getOrElse(idx) { FloatingCapsuleCardScale.DEFAULT }
-                        scope.launch {
-                            RuntimeConfigRepository.setAssistantOverlaySettings(
-                                overlaySettings.copy(floatingBallCardScale = chosen.wireValue),
-                            )
-                        }
-                    },
-                )
+                if (capsuleEnabled) {
+                    GlassDropdownPreference(
+                        title = stringResource(R.string.floating_capsule_idle_opacity_title),
+                        items = opacityLabels,
+                        selectedIndex = selectedOpacityIndex,
+                        backdrop = currentGlassOverlayBackdrop(),
+                        onSelectedIndexChange = { idx ->
+                            val chosen = opacityEntries.getOrElse(idx) { FloatingCapsuleIdleOpacity.DEFAULT }
+                            scope.launch {
+                                RuntimeConfigRepository.setAssistantOverlaySettings(
+                                    overlaySettings.copy(floatingBallIdleOpacity = chosen.percent),
+                                )
+                            }
+                        },
+                    )
+                    GlassDropdownPreference(
+                        title = stringResource(R.string.floating_capsule_card_size_title),
+                        items = scaleLabels,
+                        selectedIndex = selectedScaleIndex,
+                        backdrop = currentGlassOverlayBackdrop(),
+                        onSelectedIndexChange = { idx ->
+                            val chosen = scaleEntries.getOrElse(idx) { FloatingCapsuleCardScale.DEFAULT }
+                            scope.launch {
+                                RuntimeConfigRepository.setAssistantOverlaySettings(
+                                    overlaySettings.copy(floatingBallCardScale = chosen.wireValue),
+                                )
+                            }
+                        },
+                    )
+                } else {
+                    BasicComponent(
+                        title = stringResource(R.string.floating_capsule_idle_opacity_title),
+                        summary = opacityLabels.getOrElse(selectedOpacityIndex) { "${FloatingCapsuleIdleOpacity.DEFAULT.percent}%" },
+                        enabled = false,
+                    )
+                    BasicComponent(
+                        title = stringResource(R.string.floating_capsule_card_size_title),
+                        summary = scaleLabels.getOrElse(selectedScaleIndex) { "" },
+                        enabled = false,
+                    )
+                }
                 SwitchPreference(
                     title = stringResource(R.string.floating_capsule_hide_at_edge_title),
                     summary = stringResource(R.string.floating_capsule_hide_at_edge_summary),
@@ -436,23 +493,26 @@ internal fun AssistantOverlaySettingsScreen(
                         .padding(bottom = 12.dp),
                 ) {
                     val launchDemo: (String, Intent.() -> Unit) -> Unit = { action, extras ->
-                        if (action != EtaFloatingCapsuleService.ACTION_DEBUG_DEMO_PIP &&
-                            action != EtaFloatingCapsuleService.ACTION_DEBUG_CLEAR_DEMO &&
-                            !Settings.canDrawOverlays(context)
-                        ) {
-                            Toast.makeText(
-                                context,
-                                context.getString(R.string.floating_capsule_permission_needed),
-                                Toast.LENGTH_SHORT,
-                            ).show()
+                        val needsOverlay = action != EtaFloatingCapsuleService.ACTION_DEBUG_DEMO_PIP &&
+                            action != EtaFloatingCapsuleService.ACTION_DEBUG_CLEAR_DEMO
+                        if (needsOverlay && !Settings.canDrawOverlays(context)) {
+                            openOverlayPermissionSettings()
                         } else {
+                            val intent = Intent(context, EtaFloatingCapsuleService::class.java).apply {
+                                this.action = action
+                                extras()
+                            }
                             runCatching {
-                                context.startService(
-                                    Intent(context, EtaFloatingCapsuleService::class.java).apply {
-                                        this.action = action
-                                        extras()
-                                    },
-                                )
+                                ContextCompat.startForegroundService(context, intent)
+                            }.onFailure {
+                                runCatching { context.startService(intent) }
+                            }
+                            if (action == EtaFloatingCapsuleService.ACTION_DEBUG_DEMO_PIP) {
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.floating_capsule_debug_pip_hint),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
                             }
                         }
                     }
@@ -523,54 +583,251 @@ internal fun AssistantOverlaySettingsScreen(
 }
 
 @Composable
+private fun CapsuleModeRadioRow(
+    title: String,
+    subtitle: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(20.dp)
+                .clip(CircleShape)
+                .border(
+                    width = if (selected) 6.dp else 1.5.dp,
+                    color = if (selected) {
+                        MiuixTheme.colorScheme.primary
+                    } else {
+                        MiuixTheme.colorScheme.outline.copy(alpha = 0.65f)
+                    },
+                    shape = CircleShape,
+                ),
+        )
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = title,
+                fontSize = 15.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                color = MiuixTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = subtitle,
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+        }
+    }
+}
+
+@Composable
+private fun modeTitle(mode: FloatingCapsuleMode): String = when (mode) {
+    FloatingCapsuleMode.OFF -> stringResource(R.string.floating_capsule_mode_off)
+    FloatingCapsuleMode.DURING_TASKS -> stringResource(R.string.floating_capsule_mode_tasks)
+    FloatingCapsuleMode.ALWAYS -> stringResource(R.string.floating_capsule_mode_always)
+}
+
+private fun modeSubtitle(mode: FloatingCapsuleMode): String = when (mode) {
+    FloatingCapsuleMode.OFF -> "不显示悬浮胶囊，可在需要时随时重新开启"
+    FloatingCapsuleMode.DURING_TASKS -> "仅在有后台任务运行时显示，任务结束后自动收起"
+    FloatingCapsuleMode.ALWAYS -> "常驻屏幕边缘，随时点击展开快捷扇形入口"
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
 private fun ArcEntriesPickerContent(
     selectedSlots: List<FloatingArcAction>,
-    onToggleSlot: (FloatingArcAction) -> Unit,
+    onUpdateSlots: (List<FloatingArcAction>) -> Unit,
 ) {
     val context = LocalContext.current
+    var editingSlotIndex by remember { mutableStateOf<Int?>(null) }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(
-            text = stringResource(R.string.floating_capsule_arc_entries_hint),
+            text = "点击任意格可替换为其他候选动作，使用右侧箭头调整 4 格顺序。",
             fontSize = 12.sp,
             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         )
-        FloatingArcSlotCodec.CANDIDATES.forEach { candidate ->
-            val index = selectedSlots.indexOf(candidate)
-            val selected = index >= 0
-            Row(
+
+        selectedSlots.forEachIndexed { index, action ->
+            val isEditing = editingSlotIndex == index
+            val rowShape = RoundedCornerShape(14.dp)
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { onToggleSlot(candidate) }
-                    .padding(vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                    .clip(rowShape)
+                    .background(
+                        if (isEditing) {
+                            MiuixTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                        } else {
+                            MiuixTheme.colorScheme.surfaceContainer.copy(alpha = 0.7f)
+                        },
+                    )
+                    .border(
+                        width = 1.dp,
+                        color = if (isEditing) {
+                            MiuixTheme.colorScheme.primary.copy(alpha = 0.55f)
+                        } else {
+                            MiuixTheme.colorScheme.outline.copy(alpha = 0.25f)
+                        },
+                        shape = rowShape,
+                    )
+                    .clickable {
+                        editingSlotIndex = if (isEditing) null else index
+                    }
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(
-                    text = arcActionLabel(candidate, context),
-                    fontSize = 15.sp,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (selected) {
-                        MiuixTheme.colorScheme.primary
-                    } else {
-                        MiuixTheme.colorScheme.onSurface
-                    },
-                )
-                Text(
-                    text = if (selected) "#${index + 1}" else stringResource(R.string.floating_capsule_arc_entry_tap_replace),
-                    fontSize = 12.sp,
-                    color = if (selected) {
-                        MiuixTheme.colorScheme.primary
-                    } else {
-                        MiuixTheme.colorScheme.onSurfaceVariantSummary
-                    },
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(24.dp)
+                            .clip(CircleShape)
+                            .background(MiuixTheme.colorScheme.primary.copy(alpha = 0.14f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "${index + 1}",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MiuixTheme.colorScheme.primary,
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = arcActionLabel(action, context),
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MiuixTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = if (isEditing) "选择下方候选动作替换此格" else "点击更换动作",
+                            fontSize = 11.5.sp,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                    }
+                    SlotOrderButton(
+                        icon = Icons.Rounded.KeyboardArrowUp,
+                        contentDescription = "上移",
+                        enabled = index > 0,
+                        onClick = {
+                            if (index > 0) {
+                                val next = selectedSlots.toMutableList()
+                                val item = next.removeAt(index)
+                                next.add(index - 1, item)
+                                if (editingSlotIndex == index) editingSlotIndex = index - 1
+                                onUpdateSlots(next)
+                            }
+                        },
+                    )
+                    SlotOrderButton(
+                        icon = Icons.Rounded.KeyboardArrowDown,
+                        contentDescription = "下移",
+                        enabled = index < selectedSlots.lastIndex,
+                        onClick = {
+                            if (index < selectedSlots.lastIndex) {
+                                val next = selectedSlots.toMutableList()
+                                val item = next.removeAt(index)
+                                next.add(index + 1, item)
+                                if (editingSlotIndex == index) editingSlotIndex = index + 1
+                                onUpdateSlots(next)
+                            }
+                        },
+                    )
+                }
+
+                if (isEditing) {
+                    val candidates = FloatingArcSlotCodec.CANDIDATES.filter { it != action }
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        candidates.forEach { candidate ->
+                            val existingIndex = selectedSlots.indexOf(candidate)
+                            val chipLabel = if (existingIndex >= 0) {
+                                "${arcActionLabel(candidate, context)}（与 #${existingIndex + 1} 互换）"
+                            } else {
+                                arcActionLabel(candidate, context)
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(MiuixTheme.colorScheme.surfaceContainerHigh)
+                                    .border(
+                                        width = 1.dp,
+                                        color = MiuixTheme.colorScheme.outline.copy(alpha = 0.35f),
+                                        shape = RoundedCornerShape(999.dp),
+                                    )
+                                    .clickable {
+                                        val next = selectedSlots.toMutableList()
+                                        if (existingIndex >= 0) {
+                                            next[existingIndex] = action
+                                            next[index] = candidate
+                                        } else {
+                                            next[index] = candidate
+                                        }
+                                        editingSlotIndex = null
+                                        onUpdateSlots(next)
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                            ) {
+                                Text(
+                                    text = chipLabel,
+                                    fontSize = 12.sp,
+                                    color = MiuixTheme.colorScheme.onSurface,
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun SlotOrderButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .size(30.dp)
+            .alpha(if (enabled) 1f else 0.32f)
+            .clip(CircleShape)
+            .background(MiuixTheme.colorScheme.surfaceContainerHigh)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = MiuixTheme.colorScheme.onSurface,
+            modifier = Modifier.size(18.dp),
+        )
     }
 }
 

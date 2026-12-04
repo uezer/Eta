@@ -10,11 +10,16 @@ import io.github.mangi.eta.ui.components.LocalSpeechPlaybackEnabled
 import android.os.PowerManager
 import android.Manifest
 import android.app.ActivityOptions
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
 import android.graphics.PixelFormat
 import android.net.Uri
 import android.os.Build
@@ -23,10 +28,13 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
+import android.service.voice.VoiceInteractionSession
+import android.view.Display
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
+import android.widget.Toast
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import androidx.compose.foundation.text.input.TextFieldState
@@ -49,6 +57,7 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import io.github.mangi.eta.R
+import io.github.mangi.eta.agent.accessibility.AgentAccessibilityService
 import io.github.mangi.eta.agent.model.provider.AgentModelClient
 import io.github.mangi.eta.agent.overlay.AgentOverlayVisibilityPolicy
 import io.github.mangi.eta.agent.runtime.ipc.AgentEvent
@@ -113,6 +122,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
     private var speechState by mutableStateOf(EtaSpeechState())
     private var speechSettings by mutableStateOf<SpeechSettings?>(null)
     private var speechHeld = false
+    private var entryForegroundStarted = false
     private val speechForeground by lazy { AssistantSpeechForeground(this) }
     private val playback by lazy {
         SpeechPlaybackController(this, scope, beforePlayback = speechForeground::playback, afterPlayback = speechForeground::stop)
@@ -151,6 +161,8 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
     private var entryEntranceComplete by mutableStateOf(false)
     private var entryContentReady = false
     private var entryScreenContext: EtaAssistantScreenContext? = null
+    private var entryAccessibilityScreenText: String? = null
+    private var askScreenNeedsAccessibilityPermission = false
     private var contextualSuggestionResIds by mutableStateOf(ScreenContextSuggestionEngine.defaultSuggestionResIds)
     private var hiddenForForegroundOperation = false
     private var handoffInProgress by mutableStateOf(false)
@@ -203,12 +215,15 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
     private var entryInputMode: String? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        ensureEntryForegroundIfNeeded()
         when (intent?.action) {
             AssistantSpeechForeground.ACTION_STOP -> { speechInput.cancel(); playback.stop() }
             ACTION_SHOW -> showEntry(
                 screenContextId = intent.getStringExtra(EXTRA_SCREEN_CONTEXT_ID),
                 inputMode = intent.getStringExtra(EXTRA_INPUT_MODE),
                 initialPrompt = intent.getStringExtra(EXTRA_INITIAL_PROMPT),
+                autoSubmit = intent.getBooleanExtra(EXTRA_AUTO_SUBMIT, false),
+                screenText = intent.getStringExtra(EXTRA_SCREEN_TEXT),
             )
             ACTION_HANDOFF_READY -> finishHandoff()
             else -> Unit
@@ -223,8 +238,11 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         entryShownUptimeMs = 0L
         EtaAssistantScreenContexts.release(entryScreenContext?.id)
         entryScreenContext = null
+        entryAccessibilityScreenText = null
+        askScreenNeedsAccessibilityPermission = false
         cancelCurrentRun()
         removeWindow()
+        stopEntryForegroundIfNeeded()
         scope.cancel()
         cancellationExecutor.shutdown()
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
@@ -232,36 +250,122 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         super.onDestroy()
     }
 
-    private fun showEntry(screenContextId: String?, inputMode: String? = null, initialPrompt: String? = null) {
+    private fun ensureEntryForegroundIfNeeded() {
+        if (entryForegroundStarted || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        runCatching {
+            val nm = getSystemService(NotificationManager::class.java)
+            nm?.createNotificationChannel(
+                NotificationChannel(
+                    ENTRY_FG_CHANNEL,
+                    getString(R.string.assistant_overlay_settings_title),
+                    NotificationManager.IMPORTANCE_MIN,
+                ).apply {
+                    setShowBadge(false)
+                    setSound(null, null)
+                },
+            )
+            val notification = Notification.Builder(this, ENTRY_FG_CHANNEL)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle(getString(R.string.assistant_overlay_settings_title))
+                .setOngoing(true)
+                .setCategory(Notification.CATEGORY_SERVICE)
+                .build()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(
+                    ENTRY_FG_NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK,
+                )
+            } else {
+                startForeground(ENTRY_FG_NOTIFICATION_ID, notification)
+            }
+            entryForegroundStarted = true
+        }
+    }
+
+    private fun stopEntryForegroundIfNeeded() {
+        if (!entryForegroundStarted) return
+        entryForegroundStarted = false
+        runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
+    }
+
+    private fun showEntry(
+        screenContextId: String?,
+        inputMode: String? = null,
+        initialPrompt: String? = null,
+        autoSubmit: Boolean = false,
+        screenText: String? = null,
+    ) {
         if (!Settings.canDrawOverlays(this)) {
             EtaAssistantScreenContexts.release(screenContextId)
             AndroidAgentLogger.warnThrottled("eta_assistant_overlay_permission_missing") {
                 "Eta assistant overlay permission is missing"
             }
+            Toast.makeText(
+                applicationContext,
+                getString(R.string.floating_capsule_permission_needed),
+                Toast.LENGTH_SHORT,
+            ).show()
+            runCatching {
+                startActivity(
+                    Intent(
+                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        Uri.parse("package:$packageName"),
+                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            }
+            stopEntryForegroundIfNeeded()
             stopSelf()
             return
         }
+        val prefill = initialPrompt?.trim().orEmpty()
+        val normalizedScreenText = screenText?.trim()?.takeIf { it.isNotEmpty() }
         // 长按电源键的按下/松开或双路派发可能跨越 1s 去重窗后再次到达，
         // 浮窗仍处于刚唤起的初始空闲态时直接合并，避免重建窗口重播入场光效。
         if (isFreshVisibleEntry()) {
             if (entryScreenContext == null && screenContextId != null) {
                 entryScreenContext = EtaAssistantScreenContexts.find(screenContextId)
+                if (normalizedScreenText != null) {
+                    entryAccessibilityScreenText = normalizedScreenText
+                }
                 refreshContextualSuggestions()
-            refreshContextualSuggestions()
             } else if (entryScreenContext?.id != screenContextId) {
                 EtaAssistantScreenContexts.release(screenContextId)
+                if (normalizedScreenText != null && entryAccessibilityScreenText.isNullOrBlank()) {
+                    entryAccessibilityScreenText = normalizedScreenText
+                    refreshContextualSuggestions()
+                }
+            }
+            if (inputMode != null) {
+                entryInputMode = inputMode
+            }
+            if (entryInputMode == INPUT_MODE_ASK_SCREEN &&
+                entryScreenContext == null &&
+                entryAccessibilityScreenText.isNullOrBlank()
+            ) {
+                captureAskScreenContextViaAccessibility(entryGeneration)
+            }
+            if (prefill.isNotBlank()) {
+                inputText.setTextAndPlaceCursorAtEnd(prefill)
+                if (autoSubmit) {
+                    submitPrompt(prefill)
+                } else {
+                    showKeyboard()
+                }
             }
             return
         }
         dismissalJob?.cancel()
         dismissalJob = null
         cancelCurrentRun()
+        askScreenNeedsAccessibilityPermission = false
+        entryAccessibilityScreenText = normalizedScreenText
         if (entryScreenContext?.id != screenContextId) {
             EtaAssistantScreenContexts.release(entryScreenContext?.id)
             entryScreenContext = EtaAssistantScreenContexts.find(screenContextId)
-            refreshContextualSuggestions()
         }
         entryInputMode = inputMode
+        refreshContextualSuggestions()
         removeWindow()
         val generation = ++entryGeneration
         presentedEntryGeneration = -1L
@@ -270,15 +374,72 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         entryContentReady = false
         inputFocusRequestKey = -1
         inputText.clearText()
-        val prefill = initialPrompt?.trim().orEmpty()
         if (prefill.isNotBlank()) {
-            inputText.edit { replace(0, length, prefill) }
+            inputText.setTextAndPlaceCursorAtEnd(prefill)
         }
         uiState = EtaVoiceUiState()
         hiddenForForegroundOperation = false
         handoffInProgress = false
         handoffExitRequested = false
+        if (inputMode == INPUT_MODE_ASK_SCREEN &&
+            entryScreenContext == null &&
+            entryAccessibilityScreenText.isNullOrBlank()
+        ) {
+            captureAskScreenContextViaAccessibility(generation)
+        }
         presentEntry(generation)
+        if (prefill.isNotBlank() && autoSubmit && windowView != null) {
+            submitPrompt(prefill)
+        }
+    }
+
+    private fun captureAskScreenContextViaAccessibility(generation: Long) {
+        val a11y = AgentAccessibilityService.current()
+        if (a11y == null) {
+            askScreenNeedsAccessibilityPermission = true
+            contextualSuggestionResIds = listOf(R.string.state_accessibility_permissions_f80103) +
+                ScreenContextSuggestionEngine.defaultSuggestionResIds.take(2)
+            return
+        }
+        askScreenNeedsAccessibilityPermission = false
+        scope.launch {
+            val snapshot = runCatching { a11y.captureNodeSnapshot(maxNodes = 80) }.getOrNull()
+            val pkg = snapshot?.packageName?.takeIf { it.isNotBlank() } ?: runCatching {
+                a11y.currentPackageName()
+            }.getOrNull()
+            val capturedText = snapshot?.nodes
+                ?.asSequence()
+                ?.mapNotNull { node ->
+                    node.text.trim().ifBlank { node.desc.trim() }.takeIf { it.isNotBlank() }
+                }
+                ?.distinct()
+                ?.joinToString("\n")
+                ?.take(4_000)
+                ?.takeIf { it.isNotBlank() }
+            val shot = runCatching {
+                a11y.captureDisplayScreenshot(Display.DEFAULT_DISPLAY).bitmap
+            }.getOrNull()
+            val foregroundApps = pkg?.let { listOf(ComponentName(it, "")) }.orEmpty()
+            val ctx = EtaAssistantScreenContexts.begin(
+                flags = if (shot != null) VoiceInteractionSession.SHOW_WITH_SCREENSHOT else 0,
+                foregroundApps = foregroundApps,
+            )
+            if (shot != null) {
+                ctx.acceptScreenshot(shot)
+            }
+            withContext(Dispatchers.Main.immediate) {
+                if (generation != entryGeneration) {
+                    EtaAssistantScreenContexts.release(ctx.id)
+                    return@withContext
+                }
+                EtaAssistantScreenContexts.release(entryScreenContext?.id)
+                entryScreenContext = ctx
+                if (capturedText != null) {
+                    entryAccessibilityScreenText = capturedText
+                }
+                refreshContextualSuggestions()
+            }
+        }
     }
 
     private fun presentEntry(generation: Long) {
@@ -287,6 +448,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         showWindow()
         if (windowView == null) {
             entryShownUptimeMs = 0L
+            stopEntryForegroundIfNeeded()
             stopSelf()
             return
         }
@@ -311,10 +473,10 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
     private fun presentEntryInput() {
         if (!entryInputPending || windowView == null || activeRunId != null) return
         val settings = speechSettings ?: return
-        val forceText = entryInputMode == INPUT_MODE_TEXT
+        val forceText = entryInputMode == INPUT_MODE_TEXT || entryInputMode == INPUT_MODE_ASK_SCREEN
         val canRecord = !forceText && settings.recognitionEnabled &&
             checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-        // 文字模式先完成唤醒光效和输入栏显现，最后才交接焦点并请求键盘。
+        // 文字模式与问屏幕模式先完成唤醒光效和输入栏显现，最后才交接焦点并请求键盘。
         if (!canRecord && (!entryEntranceComplete || !entryContentReady)) return
         entryInputPending = false
         if (canRecord) {
@@ -369,21 +531,62 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
 
     private fun refreshContextualSuggestions() {
         val ctx = entryScreenContext
-        if (ctx == null) {
-            contextualSuggestionResIds = ScreenContextSuggestionEngine.defaultSuggestionResIds
+        val a11yText = entryAccessibilityScreenText
+        if (ctx == null && a11yText.isNullOrBlank()) {
+            contextualSuggestionResIds = if (askScreenNeedsAccessibilityPermission) {
+                listOf(R.string.state_accessibility_permissions_f80103) +
+                    ScreenContextSuggestionEngine.defaultSuggestionResIds.take(2)
+            } else {
+                ScreenContextSuggestionEngine.defaultSuggestionResIds
+            }
             return
         }
-        val initialPkg = ctx.currentForegroundPackage()
-        contextualSuggestionResIds = ScreenContextSuggestionEngine.suggestResIds(initialPkg, ctx.peekRawText())
-        scope.launch {
-            val snap = runCatching { ctx.snapshot() }.getOrNull() ?: return@launch
-            if (entryScreenContext?.id == ctx.id) {
-                contextualSuggestionResIds = ScreenContextSuggestionEngine.suggestResIds(
-                    packageName = ctx.currentForegroundPackage(),
-                    screenText = snap.text,
-                )
+        val initialPkg = ctx?.currentForegroundPackage()
+        val initialText = listOfNotNull(
+            ctx?.peekRawText()?.takeIf { it.isNotBlank() },
+            a11yText?.takeIf { it.isNotBlank() },
+        ).joinToString("\n")
+        contextualSuggestionResIds = ScreenContextSuggestionEngine.suggestResIds(initialPkg, initialText)
+        if (ctx != null) {
+            scope.launch {
+                val snap = runCatching { ctx.snapshot() }.getOrNull() ?: return@launch
+                if (entryScreenContext?.id == ctx.id) {
+                    val combinedText = listOfNotNull(
+                        snap.text.takeIf { it.isNotBlank() },
+                        entryAccessibilityScreenText?.takeIf { it.isNotBlank() },
+                    ).joinToString("\n")
+                    withContext(Dispatchers.Main.immediate) {
+                        if (entryScreenContext?.id == ctx.id) {
+                            contextualSuggestionResIds = ScreenContextSuggestionEngine.suggestResIds(
+                                packageName = ctx.currentForegroundPackage(),
+                                screenText = combinedText,
+                            )
+                        }
+                    }
+                }
             }
         }
+    }
+
+    private fun handleSuggestionClick(suggestion: String) {
+        if (askScreenNeedsAccessibilityPermission &&
+            suggestion == getString(R.string.state_accessibility_permissions_f80103)
+        ) {
+            Toast.makeText(
+                applicationContext,
+                getString(R.string.agent_accessibility_description),
+                Toast.LENGTH_SHORT,
+            ).show()
+            runCatching {
+                startActivity(
+                    Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            }
+            dismissAndStop()
+            return
+        }
+        submitPrompt(suggestion)
     }
 
     private fun showWindow() {
@@ -442,7 +645,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
                             }
                         },
                         suggestionResIds = contextualSuggestionResIds,
-                        onSuggestionClick = ::submitPrompt,
+                        onSuggestionClick = ::handleSuggestionClick,
                         onSubmit = ::submitInput,
                         onStop = ::stopCurrentRun,
                         onClose = ::dismissAndStop,
@@ -554,6 +757,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         speechState = EtaSpeechState()
         playback.stop()
         val capture = entryScreenContext
+        val capturedA11yText = entryAccessibilityScreenText
         inputText.clearText()
         activeRunId = UUID.randomUUID().toString()
         val runId = activeRunId ?: return
@@ -568,6 +772,10 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         runJob = scope.launch {
             val speechConfig = if (fromSpeech) SpeechSettingsRepository.settings() else null
             val screen = capture?.snapshot() ?: EtaAssistantScreenContext.Snapshot()
+            val combinedScreenText = listOfNotNull(
+                screen.text.takeIf { it.isNotBlank() },
+                capturedA11yText?.takeIf { it.isNotBlank() }?.let { "屏幕文本：\n$it" },
+            ).joinToString("\n\n")
             val runImages = listOfNotNull(screen.image)
             val config = AgentModelClient.loadConfig()
             val payload = AgentExternalArchivePayload(
@@ -579,7 +787,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
                 request = AgentRuntimeWire.RunRequest(
                     runId = runId,
                     prompt = normalized,
-                    assistantScreenContext = screen.text,
+                    assistantScreenContext = combinedScreenText,
                     config = config,
                     images = runImages,
                     history = conversationHistory,
@@ -631,6 +839,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
                 withContext(Dispatchers.Main.immediate) {
                     if (activeRunId == null) {
                         removeWindow()
+                        stopEntryForegroundIfNeeded()
                         stopSelf()
                     }
                 }
@@ -863,11 +1072,14 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         entryGeneration++
         EtaAssistantScreenContexts.release(entryScreenContext?.id)
         entryScreenContext = null
+        entryAccessibilityScreenText = null
+        askScreenNeedsAccessibilityPermission = false
         cancelCurrentRun()
         handoffExitRequested = true
         dismissalJob = scope.launch(Dispatchers.Main.immediate) {
             delay(HANDOFF_EXIT_DURATION_MS)
             removeWindow()
+            stopEntryForegroundIfNeeded()
             stopSelf()
         }
     }
@@ -925,6 +1137,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
             delay(HANDOFF_EXIT_DURATION_MS)
             handoffInProgress = false
             removeWindow()
+            stopEntryForegroundIfNeeded()
             stopSelf()
         }
     }
@@ -938,8 +1151,12 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         const val INPUT_MODE_TEXT = "text"
         const val INPUT_MODE_ASK_SCREEN = "ask_screen"
         const val EXTRA_INITIAL_PROMPT = "io.github.mangi.eta.agent.voice.extra.INITIAL_PROMPT"
-        private const val EXTRA_SCREEN_CONTEXT_ID = "assistant_screen_context_id"
+        const val EXTRA_AUTO_SUBMIT = "io.github.mangi.eta.agent.voice.extra.AUTO_SUBMIT"
+        const val EXTRA_SCREEN_CONTEXT_ID = "assistant_screen_context_id"
+        const val EXTRA_SCREEN_TEXT = "io.github.mangi.eta.agent.voice.extra.SCREEN_TEXT"
         private const val ACTION_HANDOFF_READY = "io.github.mangi.eta.agent.voice.HANDOFF_READY"
+        private const val ENTRY_FG_CHANNEL = "eta_assistant_entry"
+        private const val ENTRY_FG_NOTIFICATION_ID = 4204
         private const val HANDOFF_TIMEOUT_MS = 5_000L
         private const val HANDOFF_EXIT_DURATION_MS = 220L
         private const val HANDOFF_REQUEST_CODE = 0x455441

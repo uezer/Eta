@@ -8,6 +8,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -37,14 +39,17 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -72,11 +77,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.runtime.ipc.AgentRuntimeWire
 import io.github.mangi.eta.agent.virtualdisplay.VirtualDisplaySnapshot
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import top.yukonga.miuix.kmp.basic.Icon
@@ -94,10 +101,10 @@ private val MiniScreenShape = RoundedCornerShape(14.dp)
  * 有任务进行中时原地弹出的浮窗任务卡片（Phase 1.5 - A1b，对齐 Mika `CapsuleCard` + `OverlayMotion`）：
  *
  * - 透明背景点击外部收起；240ms 从胶囊一侧缩放长出、180ms 缩回；
- * - 支持卡片四档缩放（[cardScale]）；
+ * - 支持卡片四档缩放（[cardScale]）与标题栏拖拽移动位置；
  * - 顶部状态栏显示运行状态、实时计时、多任务切换胶囊、切到扇形菜单与收起按钮；
  * - 主体左侧在虚拟屏活跃时展示 104dp 实时微缩画面（点击放大至 300dp，再点还原），右侧展示目标 App / 排队信息与当前执行状态；
- * - 底部提供 Mika 同款「插话引导输入框 + 停止按钮」，点击输入栏后才激活窗口键盘焦点。
+ * - 底部提供 Mika 同款「插话引导输入框 + 暂停/继续 + 停止按钮」以及「隐藏悬浮胶囊」快捷操作。
  */
 @Composable
 internal fun FloatingTaskCardOverlay(
@@ -115,6 +122,8 @@ internal fun FloatingTaskCardOverlay(
     onToggleMute: (packageName: String) -> Unit,
     onOpenConversation: (conversationId: String) -> Unit,
     onOpenArcMenu: () -> Unit,
+    onDragCard: (dx: Float, dy: Float) -> Unit = { _, _ -> },
+    onHideCapsule: () -> Unit = {},
     onRequestClose: () -> Unit,
     onClosed: () -> Unit,
 ) {
@@ -123,6 +132,8 @@ internal fun FloatingTaskCardOverlay(
     val activeRun = runs.getOrNull(safeIndex)
     var zoomed by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf("") }
+    var cardOffsetX by remember { mutableFloatStateOf(0f) }
+    var cardOffsetY by remember { mutableFloatStateOf(0f) }
 
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(activeRun?.runId) {
@@ -146,6 +157,9 @@ internal fun FloatingTaskCardOverlay(
     }
 
     val baseDensity = LocalDensity.current
+    val configuration = LocalConfiguration.current
+    val maxOffsetXPx = with(baseDensity) { (configuration.screenWidthDp * 0.35f).dp.toPx() }
+    val maxOffsetYPx = with(baseDensity) { (configuration.screenHeightDp * 0.35f).dp.toPx() }
     val scaledDensity = remember(baseDensity, cardScale) {
         Density(
             density = baseDensity.density * cardScale.factor,
@@ -164,6 +178,7 @@ internal fun FloatingTaskCardOverlay(
         CompositionLocalProvider(LocalDensity provides scaledDensity) {
             Box(
                 modifier = Modifier
+                    .offset { IntOffset(cardOffsetX.roundToInt(), cardOffsetY.roundToInt()) }
                     .padding(horizontal = 14.dp, vertical = 28.dp)
                     .graphicsLayer {
                         val v = shown.value
@@ -212,6 +227,12 @@ internal fun FloatingTaskCardOverlay(
                         onToggleMute = onToggleMute,
                         onOpenConversation = { onOpenConversation(activeRun.conversationId) },
                         onOpenArcMenu = onOpenArcMenu,
+                        onDragHeader = { dx, dy ->
+                            cardOffsetX = (cardOffsetX + dx).coerceIn(-maxOffsetXPx, maxOffsetXPx)
+                            cardOffsetY = (cardOffsetY + dy).coerceIn(-maxOffsetYPx, maxOffsetYPx)
+                            onDragCard(dx, dy)
+                        },
+                        onHideCapsule = onHideCapsule,
                         onCollapse = onRequestClose,
                     )
                 }
@@ -240,6 +261,8 @@ private fun TaskDetailCard(
     onToggleMute: (String) -> Unit,
     onOpenConversation: () -> Unit,
     onOpenArcMenu: () -> Unit,
+    onDragHeader: (dx: Float, dy: Float) -> Unit,
+    onHideCapsule: () -> Unit,
     onCollapse: () -> Unit,
 ) {
     val maxWidthDp = (LocalConfiguration.current.screenWidthDp * 0.88f).dp.coerceAtMost(356.dp)
@@ -272,12 +295,25 @@ private fun TaskDetailCard(
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        // 1. 顶部状态栏：状态点 + 状态词 + 计时 + 快捷菜单 + 收起
+        // 1. 顶部状态栏（支持拖拽移动卡片位置）：拖动手柄 + 状态点 + 状态词 + 计时 + 快捷菜单 + 打开对话 + 收起
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .pointerInput(Unit) {
+                    detectDragGestures { change, dragAmount ->
+                        change.consume()
+                        onDragHeader(dragAmount.x, dragAmount.y)
+                    }
+                },
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
         ) {
+            Icon(
+                imageVector = Icons.Rounded.DragHandle,
+                contentDescription = null,
+                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.7f),
+                modifier = Modifier.size(16.dp),
+            )
             Box(
                 modifier = Modifier
                     .size(8.dp)
@@ -487,7 +523,7 @@ private fun TaskDetailCard(
             }
         }
 
-        // 4. 底部插话引导输入栏 + 停止按钮（对齐 Mika InputRow）
+        // 4. 底部插话引导输入栏 + 暂停/继续 + 停止按钮（对齐 Mika InputRow）
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -625,6 +661,34 @@ private fun TaskDetailCard(
                     contentDescription = stringResource(R.string.floating_task_card_stop),
                     tint = Color(0xFFDC2626),
                     modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+
+        // 5. 卡片底部快捷操作：隐藏悬浮胶囊
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .clickable(onClick = onHideCapsule)
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.VisibilityOff,
+                    contentDescription = null,
+                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    modifier = Modifier.size(13.dp),
+                )
+                Text(
+                    text = "${stringResource(R.string.floating_capsule_action_hide)}${stringResource(R.string.floating_capsule_title)}",
+                    fontSize = 11.5.sp,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
             }
         }
