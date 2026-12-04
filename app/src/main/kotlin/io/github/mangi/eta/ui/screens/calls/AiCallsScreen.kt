@@ -220,10 +220,20 @@ fun AiCallsScreen(onBack: () -> Unit) {
                                     missingCount = missingSteps.size,
                                     onToggleEnabled = { enabled ->
                                         store.updateConfig { it.copy(enabled = enabled) }
-                                        feedback = if (enabled) {
-                                            "已开启 AI 代接电话（响铃 ${state.config.autoAnswerDelaySec} 秒后自动接听）"
+                                        if (enabled && missingSteps.isNotEmpty()) {
+                                            if (device.readiness.hasMissingRuntimePermissions) {
+                                                device.requestAllRuntimePermissions()
+                                                feedback = "已开启 AI 代接，请先完成弹出的通话权限授权"
+                                            } else {
+                                                checklistOpen = true
+                                                feedback = "已开启 AI 代接，请继续完成默认电话与后台策略设置"
+                                            }
                                         } else {
-                                            "已关闭 AI 自动代接"
+                                            feedback = if (enabled) {
+                                                "已开启 AI 代接电话（响铃 ${state.config.autoAnswerDelaySec} 秒后自动接听）"
+                                            } else {
+                                                "已关闭 AI 自动代接"
+                                            }
                                         }
                                     },
                                 )
@@ -269,11 +279,16 @@ fun AiCallsScreen(onBack: () -> Unit) {
                                     missingSteps = missingSteps,
                                     onOpenChecklist = { checklistOpen = true },
                                     onConfirmDial = { submission ->
-                                        val ok = LiveCallBridge.dialOutbound(context, submission.number)
-                                        feedback = if (ok) {
-                                            "已调起系统拨号界面：${submission.number}"
+                                        if (!LiveCallBridge.hasCallPhonePermission(context)) {
+                                            device.requestPhonePermissions()
+                                            feedback = "请先授予拨打电话权限，授权后再次点击发起外呼"
                                         } else {
-                                            "请输入有效电话号码"
+                                            val ok = LiveCallBridge.dialOutbound(context, submission.number)
+                                            feedback = if (ok) {
+                                                "正在发起外呼：${submission.number}"
+                                            } else {
+                                                "请输入有效电话号码"
+                                            }
                                         }
                                     },
                                 )

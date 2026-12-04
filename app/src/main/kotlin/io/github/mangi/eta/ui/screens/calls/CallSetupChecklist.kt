@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import android.telecom.TelecomManager
@@ -26,6 +27,7 @@ import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.PhoneInTalk
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -59,12 +61,24 @@ import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
+internal val REQUIRED_PHONE_PERMISSIONS: Array<String> = arrayOf(
+    Manifest.permission.CALL_PHONE,
+    Manifest.permission.READ_PHONE_STATE,
+    Manifest.permission.ANSWER_PHONE_CALLS,
+)
+
 internal enum class CallSetupStep(
     val title: String,
     val subtitle: String,
     val icon: ImageVector,
     val actionLabel: String,
 ) {
+    PHONE(
+        title = "电话与自动接听权限",
+        subtitle = "授予拨打电话、读取通话状态与接听权限，支持 AI 外呼与来电处理",
+        icon = Icons.Rounded.PhoneInTalk,
+        actionLabel = "去授权",
+    ),
     DIALER(
         title = "默认电话与接管",
         subtitle = "授予 Eta 默认拨号器角色，来电时可接管响铃、自动接听与通话控制",
@@ -92,12 +106,17 @@ internal enum class CallSetupStep(
 }
 
 internal data class CallDeviceReadiness(
+    val phonePermissionsGranted: Boolean,
     val isDefaultDialer: Boolean,
     val micGranted: Boolean,
     val notificationsAllowed: Boolean,
     val batteryUnrestricted: Boolean,
 ) {
+    val hasMissingRuntimePermissions: Boolean
+        get() = !phonePermissionsGranted || !micGranted || !notificationsAllowed
+
     fun missingSteps(config: AiCallConfig): List<CallSetupStep> = buildList {
+        if (!phonePermissionsGranted) add(CallSetupStep.PHONE)
         if (!isDefaultDialer) add(CallSetupStep.DIALER)
         if (!micGranted) add(CallSetupStep.AUDIO)
         if (!notificationsAllowed) add(CallSetupStep.NOTIFICATIONS)
@@ -106,9 +125,15 @@ internal data class CallDeviceReadiness(
 }
 
 internal fun inspectCallDeviceReadiness(context: Context): CallDeviceReadiness {
+    val phonePermissionsGranted = REQUIRED_PHONE_PERMISSIONS.all { perm ->
+        ContextCompat.checkSelfPermission(context, perm) == PackageManager.PERMISSION_GRANTED
+    }
+
     val telecom = context.getSystemService(TelecomManager::class.java)
+    val roleManager = context.getSystemService(RoleManager::class.java)
     val isDefaultDialer = runCatching {
-        telecom?.defaultDialerPackage == context.packageName
+        telecom?.defaultDialerPackage == context.packageName ||
+            roleManager?.isRoleHeld(RoleManager.ROLE_DIALER) == true
     }.getOrDefault(false)
 
     val micGranted = ContextCompat.checkSelfPermission(
@@ -116,10 +141,14 @@ internal fun inspectCallDeviceReadiness(context: Context): CallDeviceReadiness {
         Manifest.permission.RECORD_AUDIO,
     ) == PackageManager.PERMISSION_GRANTED
 
-    val postNotifGranted = ContextCompat.checkSelfPermission(
-        context,
-        Manifest.permission.POST_NOTIFICATIONS,
-    ) == PackageManager.PERMISSION_GRANTED
+    val postNotifGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.POST_NOTIFICATIONS,
+        ) == PackageManager.PERMISSION_GRANTED
+    } else {
+        true
+    }
     val notificationsAllowed = postNotifGranted &&
         runCatching { NotificationManagerCompat.from(context).areNotificationsEnabled() }.getOrDefault(true)
 
@@ -129,6 +158,7 @@ internal fun inspectCallDeviceReadiness(context: Context): CallDeviceReadiness {
     }.getOrDefault(false)
 
     return CallDeviceReadiness(
+        phonePermissionsGranted = phonePermissionsGranted,
         isDefaultDialer = isDefaultDialer,
         micGranted = micGranted,
         notificationsAllowed = notificationsAllowed,
@@ -138,9 +168,12 @@ internal fun inspectCallDeviceReadiness(context: Context): CallDeviceReadiness {
 
 internal class CallDeviceActions(
     val readiness: CallDeviceReadiness,
+    val requestPhonePermissions: () -> Unit,
+    val requestAllRuntimePermissions: () -> Unit,
     val requestDefaultDialer: () -> Unit,
     val requestMicPermission: () -> Unit,
     val requestNotificationPermission: () -> Unit,
+    val openDefaultAppsSettings: () -> Unit,
     val openNotificationSettings: () -> Unit,
     val openBatterySettings: () -> Unit,
     val openAppSettings: () -> Unit,
@@ -154,8 +187,10 @@ internal fun rememberCallDeviceActions(
     val lifecycleOwner = LocalLifecycleOwner.current
     var readiness by remember(context) { mutableStateOf(inspectCallDeviceReadiness(context)) }
 
-    fun refresh() {
-        readiness = inspectCallDeviceReadiness(context)
+    fun refresh(): CallDeviceReadiness {
+        val latest = inspectCallDeviceReadiness(context)
+        readiness = latest
+        return latest
     }
 
     DisposableEffect(lifecycleOwner, context) {
@@ -166,26 +201,6 @@ internal fun rememberCallDeviceActions(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    val roleLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult(),
-    ) {
-        refresh()
-    }
-
-    val micLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission(),
-    ) { granted ->
-        refresh()
-        if (!granted) onFeedback("未获得麦克风权限，可在系统应用设置中手动开启")
-    }
-
-    val notifLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission(),
-    ) { granted ->
-        refresh()
-        if (!granted) onFeedback("未获得通知权限，可在系统通知设置中手动开启")
-    }
-
     val openAppSettings: () -> Unit = {
         val intent = Intent(
             Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
@@ -193,6 +208,14 @@ internal fun rememberCallDeviceActions(
         ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         if (runCatching { context.startActivity(intent); true }.getOrDefault(false).not()) {
             onFeedback("无法打开系统应用设置页面")
+        }
+    }
+
+    val openDefaultAppsSettings: () -> Unit = {
+        val intent = Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (runCatching { context.startActivity(intent); true }.getOrDefault(false).not()) {
+            openAppSettings()
         }
     }
 
@@ -207,10 +230,110 @@ internal fun rememberCallDeviceActions(
     }
 
     val openBatterySettings: () -> Unit = {
-        val intent = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        if (runCatching { context.startActivity(intent); true }.getOrDefault(false).not()) {
-            openAppSettings()
+        val directIntent = Intent(
+            Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+            Uri.parse("package:${context.packageName}"),
+        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val launchedDirect = runCatching { context.startActivity(directIntent); true }.getOrDefault(false)
+        if (!launchedDirect) {
+            val fallback = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (runCatching { context.startActivity(fallback); true }.getOrDefault(false).not()) {
+                openAppSettings()
+            }
+        }
+    }
+
+    val roleLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult(),
+    ) {
+        val latest = refresh()
+        if (latest.isDefaultDialer) {
+            onFeedback("已将 Eta 设为默认电话应用")
+        } else {
+            onFeedback("未授予默认电话角色，可点下方「系统默认电话应用设置」手动切换")
+        }
+    }
+
+    val phonePermsLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions(),
+    ) { results ->
+        val latest = refresh()
+        if (latest.phonePermissionsGranted) {
+            onFeedback("已获得电话与接听权限")
+        } else {
+            val deniedCount = results.values.count { !it }
+            onFeedback("仍有 $deniedCount 项电话权限未授予，可在系统应用设置中手动开启")
+        }
+    }
+
+    val allRuntimePermsLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestMultiplePermissions(),
+    ) {
+        val latest = refresh()
+        if (!latest.hasMissingRuntimePermissions) {
+            onFeedback("电话、麦克风与通知权限已全部就绪")
+        } else {
+            onFeedback("部分运行时权限未授予，请继续完成剩余授权或前往系统应用设置")
+        }
+    }
+
+    val micLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        refresh()
+        if (granted) {
+            onFeedback("已获得麦克风权限")
+        } else {
+            onFeedback("未获得麦克风权限，可在系统应用设置中手动开启")
+        }
+    }
+
+    val notifLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        refresh()
+        if (granted) {
+            onFeedback("已获得通知权限")
+        } else {
+            onFeedback("未获得通知权限，可在系统通知设置中手动开启")
+        }
+    }
+
+    val requestPhonePermissions: () -> Unit = {
+        val missing = REQUIRED_PHONE_PERMISSIONS.filter { perm ->
+            ContextCompat.checkSelfPermission(context, perm) != PackageManager.PERMISSION_GRANTED
+        }
+        if (missing.isNotEmpty()) {
+            phonePermsLauncher.launch(missing.toTypedArray())
+        } else {
+            refresh()
+        }
+    }
+
+    val requestAllRuntimePermissions: () -> Unit = {
+        val missing = buildList {
+            REQUIRED_PHONE_PERMISSIONS.forEach { perm ->
+                if (ContextCompat.checkSelfPermission(context, perm) != PackageManager.PERMISSION_GRANTED) {
+                    add(perm)
+                }
+            }
+            if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                add(Manifest.permission.RECORD_AUDIO)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) {
+                add(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+        if (missing.isNotEmpty()) {
+            allRuntimePermsLauncher.launch(missing.toTypedArray())
+        } else {
+            val latest = refresh()
+            if (!latest.notificationsAllowed) {
+                openNotificationSettings()
+            }
         }
     }
 
@@ -225,11 +348,7 @@ internal fun rememberCallDeviceActions(
             false
         }
         if (!launched) {
-            val fallback = Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            if (runCatching { context.startActivity(fallback); true }.getOrDefault(false).not()) {
-                onFeedback("请在系统“默认应用”中将电话应用设为 Eta")
-            }
+            openDefaultAppsSettings()
         }
     }
 
@@ -238,11 +357,12 @@ internal fun rememberCallDeviceActions(
     }
 
     val requestNotificationPermission: () -> Unit = {
-        val granted = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.POST_NOTIFICATIONS,
-        ) == PackageManager.PERMISSION_GRANTED
-        if (!granted) {
+        val needRuntime = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) != PackageManager.PERMISSION_GRANTED
+        if (needRuntime) {
             notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         } else {
             openNotificationSettings()
@@ -251,9 +371,12 @@ internal fun rememberCallDeviceActions(
 
     return CallDeviceActions(
         readiness = readiness,
+        requestPhonePermissions = requestPhonePermissions,
+        requestAllRuntimePermissions = requestAllRuntimePermissions,
         requestDefaultDialer = requestDefaultDialer,
         requestMicPermission = requestMicPermission,
         requestNotificationPermission = requestNotificationPermission,
+        openDefaultAppsSettings = openDefaultAppsSettings,
         openNotificationSettings = openNotificationSettings,
         openBatterySettings = openBatterySettings,
         openAppSettings = openAppSettings,
@@ -318,7 +441,7 @@ internal fun CallReadyCard(
                 modifier = Modifier.testTag("call-ready-open"),
             ) {
                 Text(
-                    text = if (done) "查看" else "去完成",
+                    text = if (done) "查看" else "去授权",
                     fontSize = 12.sp,
                 )
             }
@@ -328,7 +451,7 @@ internal fun CallReadyCard(
 
 /**
  * 独立就绪检查清单子页（对应 Mika CallChecklistPage）：
- * 逐项展示默认拨号器、麦克风音频、来电通知与后台待命策略，并提供一键跳转入口。
+ * 逐项展示电话权限、默认拨号器、麦克风音频、来电通知与后台待命策略，并提供一键申请与系统跳转入口。
  */
 @Composable
 internal fun CallChecklistSubScreen(
@@ -361,8 +484,22 @@ internal fun CallChecklistSubScreen(
         ) {
             item("intro") {
                 CallFooterNote(
-                    text = "AI 电话需要系统默认拨号器接管来电状态，并配合麦克风与通知权限完成代接和外呼。完成下方检查后即可稳定运行。",
+                    text = "AI 电话需要电话权限与系统默认拨号器接管来电状态，并配合麦克风与通知权限完成代接和外呼。完成下方检查后即可稳定运行。",
                 )
+            }
+
+            if (device.readiness.hasMissingRuntimePermissions) {
+                item("quick_grant") {
+                    Button(
+                        onClick = device.requestAllRuntimePermissions,
+                        colors = ButtonDefaults.buttonColorsPrimary(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("call-grant-all-runtime"),
+                    ) {
+                        Text("一键申请电话 / 麦克风 / 通知权限", fontSize = 14.sp)
+                    }
+                }
             }
 
             item("steps") {
@@ -370,6 +507,7 @@ internal fun CallChecklistSubScreen(
                     Column(modifier = Modifier.fillMaxWidth()) {
                         CallSetupStep.entries.forEachIndexed { index, step ->
                             val isReady = when (step) {
+                                CallSetupStep.PHONE -> device.readiness.phonePermissionsGranted
                                 CallSetupStep.DIALER -> device.readiness.isDefaultDialer
                                 CallSetupStep.AUDIO -> device.readiness.micGranted
                                 CallSetupStep.NOTIFICATIONS -> device.readiness.notificationsAllowed
@@ -387,6 +525,7 @@ internal fun CallChecklistSubScreen(
                                 else -> "待完成"
                             }
                             val onAction: () -> Unit = when (step) {
+                                CallSetupStep.PHONE -> device.requestPhonePermissions
                                 CallSetupStep.DIALER -> device.requestDefaultDialer
                                 CallSetupStep.AUDIO -> device.requestMicPermission
                                 CallSetupStep.NOTIFICATIONS -> device.requestNotificationPermission
@@ -454,6 +593,12 @@ internal fun CallChecklistSubScreen(
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         ArrowPreference(
+                            title = "系统默认电话应用设置",
+                            summary = if (device.readiness.isDefaultDialer) "Eta 已是默认电话应用" else "在系统默认应用中将「电话」设为 Eta",
+                            onClick = device.openDefaultAppsSettings,
+                        )
+                        HorizontalDivider(color = colors.dividerLine.copy(alpha = 0.5f))
+                        ArrowPreference(
                             title = "系统通知渠道设置",
                             summary = "调整来电与代接提醒的响铃、横幅和锁屏显示",
                             onClick = device.openNotificationSettings,
@@ -479,7 +624,7 @@ internal fun CallChecklistSubScreen(
                     text = if (missing.isEmpty()) {
                         "所有必需项均已就绪。返回「接听」页即可启用 AI 代接，或在「外呼任务」页发起拨号。"
                     } else {
-                        "提示：在系统设置中完成授权后返回本页，状态会自动刷新。"
+                        "提示：在系统弹窗或设置中完成授权后返回本页，状态会自动刷新。"
                     },
                 )
             }
