@@ -39,6 +39,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        handleDebugRemoteMcpIntent(intent)
         AndroidAgentLogger.info("Agent UI created: task=$taskId restored=${savedInstanceState != null}")
         var contentReady = false
         installStartupSplash { contentReady }
@@ -152,7 +153,16 @@ class MainActivity : ComponentActivity() {
         val fromLauncher = intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_LAUNCHER)
         AndroidAgentLogger.info("Agent UI new intent: task=$taskId launcher=$fromLauncher")
         setIntent(intent)
+        handleDebugRemoteMcpIntent(intent)
         launchRequests = launchRequests.accept(intent)
+    }
+
+    private fun handleDebugRemoteMcpIntent(intent: Intent?) {
+        if (!io.github.mangi.eta.BuildConfig.DEBUG || intent == null) return
+        if (intent.getBooleanExtra("debug_start_remote_mcp", false)) {
+            val port = intent.getIntExtra("debug_remote_mcp_port", 18765)
+            io.github.mangi.eta.remote.EtaRemoteServiceRegistry.get(this).start(port = port, lanEnabled = false)
+        }
     }
 
     override fun onDestroy() {

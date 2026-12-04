@@ -894,7 +894,7 @@ private fun McpGuideSection(
     val maskedMcpJson = buildMcpConfigJson(endpointUrl, "<token>")
     val realMcpJson = buildMcpConfigJson(endpointUrl, token)
     val setupInstructions =
-        "在电脑的 MCP 客户端添加 Streamable HTTP / JSON-RPC 2.0 服务器，地址 $endpointUrl，Authorization 请求头填写 Bearer 加上 Eta 提供的访问令牌。连接或刷新工具列表后，可调用 list_tasks、steer_task、cancel_task、wake_device。"
+        "在电脑的 MCP 客户端添加 Streamable HTTP / JSON-RPC 2.0 服务器，地址 $endpointUrl，Authorization 请求头填写 Bearer 加上 Eta 提供的访问令牌。连接后即可使用 run_task 托管执行任务，并直接调用 Eta 已启用的全部手机操控、截屏、应用、浏览器、终端与记忆工具。"
 
     Column(
         modifier = Modifier.fillMaxWidth(),
