@@ -17,11 +17,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -57,6 +52,12 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.icon.symbol.Back
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.Play
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 
@@ -86,7 +87,10 @@ internal fun SavedTasksScreen(
                 scrollBehavior = scrollBehavior,
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.action_back))
+                        Icon(
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Back),
+                            contentDescription = stringResource(R.string.action_back),
+                        )
                     }
                 },
                 actions = {
@@ -94,7 +98,10 @@ internal fun SavedTasksScreen(
                         editingTask = null
                         showEditor = true
                     }) {
-                        Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.saved_task_new))
+                        Icon(
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Add),
+                            contentDescription = stringResource(R.string.saved_task_new),
+                        )
                     }
                 },
             )
@@ -181,10 +188,18 @@ internal fun SavedTasksScreen(
                                             fillingTask = task
                                         }
                                     }) {
-                                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = MiuixTheme.colorScheme.primary)
+                                        Icon(
+                                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Play),
+                                            contentDescription = null,
+                                            tint = MiuixTheme.colorScheme.primary,
+                                        )
                                     }
                                     IconButton(onClick = { deletingTask = task }) {
-                                        Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                                        Icon(
+                                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Delete),
+                                            contentDescription = null,
+                                            tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                        )
                                     }
                                 }
                             }

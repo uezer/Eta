@@ -12,9 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Computer
-import androidx.compose.material.icons.rounded.History
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -50,7 +47,10 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.glass.Refresh
+import top.yukonga.miuix.kmp.icon.symbol.Computer
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
+import top.yukonga.miuix.kmp.icon.symbol.Waiting
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -89,7 +89,7 @@ internal fun RemoteTaskLogSubscreen(
         onBack = onBack,
         actions = {
             TopBarActionButton(
-                icon = MiuixIcons.Glass.Refresh,
+                icon = MiuixIcons.Symbol.Refresh,
                 contentDescription = "刷新",
                 onClick = { reloadTick++ },
             )
@@ -186,7 +186,7 @@ internal fun RemoteTaskLogSubscreen(
                             title = "正在读取任务记录…",
                             startAction = {
                                 Icon(
-                                    imageVector = Icons.Rounded.History,
+                                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Waiting),
                                     contentDescription = null,
                                     tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                     modifier = Modifier.size(20.dp),
@@ -200,7 +200,7 @@ internal fun RemoteTaskLogSubscreen(
                             summary = "电脑通过 CLI 或 MCP 发起、干预的任务会实时显示在这里",
                             startAction = {
                                 Icon(
-                                    imageVector = Icons.Rounded.History,
+                                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Waiting),
                                     contentDescription = null,
                                     tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                     modifier = Modifier.size(20.dp),
@@ -222,7 +222,7 @@ internal fun RemoteTaskLogSubscreen(
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Rounded.Computer,
+                                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Computer),
                                             contentDescription = null,
                                             tint = StatusRunning,
                                             modifier = Modifier.size(18.dp),

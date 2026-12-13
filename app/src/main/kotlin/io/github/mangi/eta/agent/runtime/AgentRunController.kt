@@ -22,6 +22,7 @@ internal class AgentRunController {
     data class PendingSteer(
         val id: Int,
         val text: String,
+        val explicitId: Boolean = false,
     )
 
     private val steeringMessages = ArrayDeque<PendingSteer>()
@@ -54,7 +55,7 @@ internal class AgentRunController {
         if (prompt.isBlank()) return false
         lock.withLock {
             if (cancelled || !acceptingSteering) return false
-            steeringMessages.addLast(PendingSteer(id = nextAutoSteerId++, text = prompt))
+            steeringMessages.addLast(PendingSteer(id = nextAutoSteerId++, text = prompt, explicitId = false))
         }
         return true
     }
@@ -66,7 +67,7 @@ internal class AgentRunController {
         lock.withLock {
             if (cancelled || !acceptingSteering) return false
             if (id >= nextAutoSteerId) nextAutoSteerId = id + 1
-            steeringMessages.addLast(PendingSteer(id = id, text = prompt))
+            steeringMessages.addLast(PendingSteer(id = id, text = prompt, explicitId = true))
         }
         return true
     }

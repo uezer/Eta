@@ -22,10 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Language
-import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -59,6 +55,11 @@ import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.GlobalVpn
+import top.yukonga.miuix.kmp.icon.symbol.Notifications
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private val NotificationPresets = listOf(
@@ -307,7 +308,9 @@ private fun FeedItemRow(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = if (isWeb) Icons.Rounded.Language else Icons.Rounded.Notifications,
+                painter = rememberSymbolPainter(
+                    if (isWeb) MiuixIcons.Symbol.GlobalVpn else MiuixIcons.Symbol.Notifications,
+                ),
                 contentDescription = kindLabel,
                 tint = colors.primary,
                 modifier = Modifier.size(18.dp),
@@ -365,7 +368,7 @@ private fun FeedItemRow(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Refresh,
+                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Refresh),
                         contentDescription = "立即拉取",
                         tint = colors.primary,
                         modifier = Modifier.size(14.dp),

@@ -8,12 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
@@ -25,7 +19,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -35,6 +28,14 @@ import androidx.compose.ui.unit.sp
 import io.github.mangi.eta.personal.PersonalTask
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Ai
+import top.yukonga.miuix.kmp.icon.symbol.Info
+import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.icon.symbol.Prohibit
+import top.yukonga.miuix.kmp.icon.symbol.Waiting
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 internal val PersonalWordmarkWeight = FontWeight.Medium
@@ -144,7 +145,7 @@ internal fun rememberPersonalPalette(): PersonalPalette {
 }
 
 internal data class PersonalTaskTone(
-    val icon: ImageVector,
+    val icon: VariableSymbol,
     val ink: Color,
     val fill: Color,
 )
@@ -165,12 +166,12 @@ internal fun personalTaskStatusLabel(status: String): String = when (status) {
 }
 
 internal fun personalTaskTone(task: PersonalTask, palette: PersonalPalette): PersonalTaskTone = when (task.status) {
-    "completed" -> PersonalTaskTone(Icons.Rounded.Check, palette.ok, palette.okSoft)
-    "needs_you", "paused", "partial" -> PersonalTaskTone(Icons.Rounded.Info, palette.warn, palette.warnSoft)
-    "failed" -> PersonalTaskTone(Icons.Rounded.Info, palette.bad, palette.badSoft)
-    "cancelled" -> PersonalTaskTone(Icons.Rounded.Stop, palette.ink2, palette.fill)
-    "queued" -> PersonalTaskTone(Icons.Rounded.Schedule, palette.ink2, palette.fill)
-    else -> PersonalTaskTone(Icons.Rounded.AutoAwesome, palette.accent, palette.accentSoft)
+    "completed" -> PersonalTaskTone(MiuixIcons.Symbol.Ok, palette.ok, palette.okSoft)
+    "needs_you", "paused", "partial" -> PersonalTaskTone(MiuixIcons.Symbol.Info, palette.warn, palette.warnSoft)
+    "failed" -> PersonalTaskTone(MiuixIcons.Symbol.Info, palette.bad, palette.badSoft)
+    "cancelled" -> PersonalTaskTone(MiuixIcons.Symbol.Prohibit, palette.ink2, palette.fill)
+    "queued" -> PersonalTaskTone(MiuixIcons.Symbol.Waiting, palette.ink2, palette.fill)
+    else -> PersonalTaskTone(MiuixIcons.Symbol.Ai, palette.accent, palette.accentSoft)
 }
 
 internal fun Modifier.personalCardSurface(
@@ -229,7 +230,7 @@ internal fun PersonalEtaLogo(
 
 @Composable
 internal fun PersonalBarIconButton(
-    icon: ImageVector,
+    icon: VariableSymbol,
     contentDescription: String,
     onClick: () -> Unit,
     palette: PersonalPalette,
@@ -250,7 +251,7 @@ internal fun PersonalBarIconButton(
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            imageVector = icon,
+            painter = rememberSymbolPainter(icon),
             contentDescription = contentDescription,
             modifier = Modifier
                 .size(PersonalSize.Icon)

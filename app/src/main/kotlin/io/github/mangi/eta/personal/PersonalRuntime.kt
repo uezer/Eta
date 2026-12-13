@@ -5,6 +5,9 @@
 package io.github.mangi.eta.personal
 
 import android.content.Context
+import io.github.mangi.eta.agent.model.AgentMessage
+import io.github.mangi.eta.agent.model.AgentToolDefinition
+import io.github.mangi.eta.agent.model.provider.AgentModelClient
 import io.github.mangi.eta.agent.model.provider.AssistantBlockKind
 import io.github.mangi.eta.agent.model.provider.ProviderClientFactory
 import io.github.mangi.eta.agent.model.provider.ProviderEvent
@@ -87,11 +90,49 @@ internal object EtaPersonalLlmClient : PersonalLlmClient {
                 )
             }
         }
+        val typedMessages = buildList<AgentMessage> {
+            if (systemPrompt.isNotBlank()) add(AgentMessage.system(systemPrompt))
+            for (i in 0 until messages.length()) {
+                val obj = messages.optJSONObject(i) ?: continue
+                when (obj.optString("role")) {
+                    "system" -> add(AgentMessage.system(obj.optString("content")))
+                    "user" -> add(AgentMessage.userText(obj.optString("content")))
+                    "assistant" -> {
+                        val rawCalls = obj.optJSONArray("tool_calls")
+                        val tcList = buildList {
+                            if (rawCalls != null) {
+                                for (j in 0 until rawCalls.length()) {
+                                    val cObj = rawCalls.optJSONObject(j) ?: continue
+                                    val fn = cObj.optJSONObject("function") ?: continue
+                                    val fnName = fn.optString("name").trim()
+                                    if (fnName.isNotEmpty()) {
+                                        add(
+                                            AgentModelClient.ToolCall(
+                                                id = cObj.optString("id").ifBlank { "call-$j" },
+                                                name = fnName,
+                                                argumentsJson = fn.optString("arguments").ifBlank { "{}" },
+                                            ),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        add(AgentMessage.assistant(content = obj.optString("content"), toolCalls = tcList))
+                    }
+                    "tool" -> add(
+                        AgentMessage.ToolResult(
+                            toolCallId = obj.optString("tool_call_id"),
+                            content = obj.optString("content"),
+                        ),
+                    )
+                }
+            }
+        }
         val client = ProviderClientFactory.getClient(config)
         val request = ProviderRequest(
             config = config,
-            messages = messages,
-            tools = toolsArray,
+            messages = typedMessages,
+            tools = AgentToolDefinition.fromJsonArray(toolsArray),
             sessionId = "eta-personal-main",
             purpose = ProviderRequestPurpose.CHAT,
         )
@@ -105,22 +146,13 @@ internal object EtaPersonalLlmClient : PersonalLlmClient {
             }
         }
         val msg = response.assistantMessage
-        val content = msg.optString("content").trim().ifBlank { streamed.toString().trim() }
-        val calls = mutableListOf<PersonalToolCall>()
-        val rawCalls = msg.optJSONArray("tool_calls")
-        if (rawCalls != null) {
-            for (i in 0 until rawCalls.length()) {
-                val obj = rawCalls.optJSONObject(i) ?: continue
-                val fn = obj.optJSONObject("function") ?: continue
-                val name = fn.optString("name").trim()
-                if (name.isNotEmpty()) {
-                    calls += PersonalToolCall(
-                        id = obj.optString("id").ifBlank { "call-$i" },
-                        name = name,
-                        argsJson = fn.optString("arguments").ifBlank { "{}" },
-                    )
-                }
-            }
+        val content = msg.textContent.trim().ifBlank { streamed.toString().trim() }
+        val calls = msg.toolCalls.map { tc ->
+            PersonalToolCall(
+                id = tc.id,
+                name = tc.name,
+                argsJson = tc.argumentsJson.ifBlank { "{}" },
+            )
         }
         PersonalLlmReply(text = content, toolCalls = calls)
     }

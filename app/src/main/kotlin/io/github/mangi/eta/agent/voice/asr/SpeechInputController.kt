@@ -16,6 +16,7 @@ import io.github.mangi.eta.core.AppStrings
 import io.github.mangi.eta.data.model.AsrProvider
 import io.github.mangi.eta.data.model.SpeechCredentials
 import io.github.mangi.eta.data.model.SpeechSettings
+import io.github.mangi.eta.data.provider.SpeechModelCatalog
 import io.github.mangi.eta.data.repository.SpeechSettingsRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -125,7 +126,6 @@ internal class SpeechInputController(
                         if (generation == session) mutableState.value = transform(mutableState.value)
                     }
                 }
-
                 fun listeningProgress(isHold: Boolean): String = if (isHold) {
                     AppStrings.get(
                         R.string.voice_i18n_progress_hold_to_talk,
@@ -167,12 +167,15 @@ internal class SpeechInputController(
                             if (generation == session) releaseCapture()
                         }
                     } catch (unavailable: SystemSpeechUnavailableException) {
-                        val providerDeepSeek = runCatching { hasProviderDeepSeekKey() }.getOrDefault(false)
                         val fallbackProvider = SpeechSettingsRepository.resolveCloudFallbackAsr(
                             initialConfig,
                             initialSecrets,
-                            hasProviderDeepSeekKey = providerDeepSeek,
-                        ) ?: throw unavailable.failure
+                            hasProviderDeepSeekKey = false,
+                        ) ?: if (runCatching { hasProviderDeepSeekKey() }.getOrDefault(false)) {
+                            AsrProvider.DEEPSEEK
+                        } else {
+                            throw unavailable.failure
+                        }
                         AndroidAgentLogger.warn(
                             "Eta system speech unavailable; falling back to cloud ASR provider=$fallbackProvider",
                         )
@@ -297,7 +300,7 @@ internal class SpeechInputController(
                 Unit
             }
             try {
-                if (config.asr == AsrProvider.QWEN_REALTIME || config.asr == AsrProvider.DOUBAO) {
+                if (SpeechModelCatalog.asrCapabilities(config.asr).streaming) {
                     recognizeStream(
                         config,
                         secrets,

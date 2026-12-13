@@ -55,9 +55,8 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ContentCopy
-import top.yukonga.miuix.kmp.icon.glass.Edit
+import top.yukonga.miuix.kmp.icon.symbol.Copy
+import top.yukonga.miuix.kmp.icon.symbol.Edit
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -180,12 +179,12 @@ internal fun ScheduledTaskDetailScreen(
         actions = {
             if (currentTask != null) {
                 TopBarActionButton(
-                    icon = Icons.Rounded.ContentCopy,
+                    icon = MiuixIcons.Symbol.Copy,
                     contentDescription = stringResource(R.string.scheduled_copy_plan_title),
                     onClick = { onNavigate(AppRoute.ScheduledTaskEditor(copyFromTaskId = taskId)) },
                 )
                 TopBarActionButton(
-                    icon = MiuixIcons.Glass.Edit,
+                    icon = MiuixIcons.Symbol.Edit,
                     contentDescription = stringResource(R.string.route_scheduled_task_edit),
                     onClick = { onNavigate(AppRoute.ScheduledTaskEditor(taskId = taskId)) },
                 )

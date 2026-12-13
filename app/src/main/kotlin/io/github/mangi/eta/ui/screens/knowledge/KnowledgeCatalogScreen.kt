@@ -15,12 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Apps
-import androidx.compose.material.icons.rounded.EditNote
-import androidx.compose.material.icons.rounded.Language
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -55,6 +49,13 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Back
+import top.yukonga.miuix.kmp.icon.symbol.GlobalVpn
+import top.yukonga.miuix.kmp.icon.symbol.GridView
+import top.yukonga.miuix.kmp.icon.symbol.QuickNotes
+import top.yukonga.miuix.kmp.icon.symbol.Search
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 
@@ -98,7 +99,7 @@ internal fun KnowledgeCatalogScreen(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Back),
                             contentDescription = stringResource(R.string.action_back),
                         )
                     }
@@ -207,7 +208,7 @@ internal fun KnowledgeCatalogScreen(
                     singleLine = true,
                     leadingIcon = {
                         Icon(
-                            imageVector = Icons.Rounded.Search,
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Search),
                             contentDescription = null,
                             modifier = Modifier.padding(start = 12.dp),
                         )
@@ -432,7 +433,9 @@ private fun KnowledgeEntryCard(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Icon(
-                imageVector = if (entry.kind == KnowledgeKind.APP) Icons.Rounded.Apps else Icons.Rounded.Language,
+                painter = rememberSymbolPainter(
+                    if (entry.kind == KnowledgeKind.APP) MiuixIcons.Symbol.GridView else MiuixIcons.Symbol.GlobalVpn,
+                ),
                 contentDescription = null,
                 tint = MiuixTheme.colorScheme.primary,
             )
@@ -454,7 +457,7 @@ private fun KnowledgeEntryCard(
                     )
                     if (!entry.userNotes.isNullOrBlank()) {
                         Icon(
-                            imageVector = Icons.Rounded.EditNote,
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.QuickNotes),
                             contentDescription = null,
                             tint = MiuixTheme.colorScheme.primary,
                         )

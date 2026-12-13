@@ -18,11 +18,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,6 +43,12 @@ import io.github.mangi.eta.R
 import java.util.Locale
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Ai
+import top.yukonga.miuix.kmp.icon.symbol.Bookmark
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Send
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private val KeptBannerBg = Color(0xFF1E8E5A).copy(alpha = 0.14f)
@@ -75,7 +76,7 @@ internal fun BrowserKeptPageBar(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Icon(
-                imageVector = Icons.Rounded.PushPin,
+                painter = rememberSymbolPainter(MiuixIcons.Symbol.Bookmark),
                 contentDescription = null,
                 tint = KeptBannerAccent,
                 modifier = Modifier.size(16.dp),
@@ -103,7 +104,7 @@ internal fun BrowserKeptPageBar(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Close,
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
                     contentDescription = null,
                     tint = KeptBannerAccent,
                     modifier = Modifier.size(14.dp),
@@ -191,7 +192,7 @@ internal fun BrowserPageAskBar(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.PushPin,
+                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Bookmark),
                         contentDescription = stringResource(R.string.browser_keep_page_toggle),
                         tint = if (keptActive) KeptBannerAccent else MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         modifier = Modifier.size(14.dp),
@@ -216,7 +217,7 @@ internal fun BrowserPageAskBar(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.AutoAwesome,
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Ai),
                     contentDescription = null,
                     tint = AskSparkAccent,
                     modifier = Modifier.size(17.dp),
@@ -261,7 +262,7 @@ internal fun BrowserPageAskBar(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.ArrowUpward,
+                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Send),
                         contentDescription = stringResource(R.string.browser_ask_this_page),
                         tint = if (canSend) MiuixTheme.colorScheme.onPrimary else MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         modifier = Modifier.size(16.dp),
@@ -292,7 +293,7 @@ private fun BrowserAskChip(
     ) {
         if (highlighted) {
             Icon(
-                imageVector = Icons.Rounded.AutoAwesome,
+                painter = rememberSymbolPainter(MiuixIcons.Symbol.Ai),
                 contentDescription = null,
                 tint = MiuixTheme.colorScheme.primary,
                 modifier = Modifier.size(14.dp),

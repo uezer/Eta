@@ -23,15 +23,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Article
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.ChatBubble
-import androidx.compose.material.icons.rounded.Checklist
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Dialpad
-import androidx.compose.material.icons.rounded.Key
-import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -45,7 +36,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextRange
@@ -69,6 +59,17 @@ import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Document
+import top.yukonga.miuix.kmp.icon.symbol.GridView
+import top.yukonga.miuix.kmp.icon.symbol.Key
+import top.yukonga.miuix.kmp.icon.symbol.ListView
+import top.yukonga.miuix.kmp.icon.symbol.NewMessage
+import top.yukonga.miuix.kmp.icon.symbol.Phone
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private const val MAX_GOAL_CHARS = 240
@@ -232,7 +233,7 @@ internal fun CallTaskTabContent(
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 CallFieldRowFrame(
-                    icon = Icons.Rounded.Phone,
+                    icon = MiuixIcons.Symbol.Phone,
                     empty = draft.numberInput.text.isEmpty(),
                     placeholder = "输入对方电话号码",
                     single = true,
@@ -243,7 +244,7 @@ internal fun CallTaskTabContent(
                             modifier = Modifier.testTag("call-dial-keypad-toggle"),
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Dialpad,
+                                painter = rememberSymbolPainter(MiuixIcons.Symbol.GridView),
                                 contentDescription = if (dialPadOpen) "收起拨号盘" else "展开拨号盘",
                                 tint = if (dialPadOpen) colors.primary else colors.onSurfaceVariantSummary,
                                 modifier = Modifier.size(20.dp),
@@ -283,7 +284,7 @@ internal fun CallTaskTabContent(
                 )
 
                 CallFieldRowFrame(
-                    icon = Icons.AutoMirrored.Rounded.Article,
+                    icon = MiuixIcons.Symbol.Document,
                     empty = draft.goal.isEmpty(),
                     placeholder = "通话目的（例如：确认今晚 7 点 4 人包厢预订）",
                     single = false,
@@ -347,7 +348,7 @@ internal fun CallTaskTabContent(
         val showExtras = extrasOpen || filledExtras > 0
 
         CallAccordionCard(
-            icon = Icons.Rounded.Checklist,
+            icon = MiuixIcons.Symbol.ListView,
             title = "更多外呼要求（问题、背景与限制）",
             expanded = showExtras,
             trailingText = if (filledExtras > 0) "$filledExtras/3" else null,
@@ -373,7 +374,7 @@ internal fun CallTaskTabContent(
                     color = colors.dividerLine.copy(alpha = 0.5f),
                 )
                 CallFieldRowFrame(
-                    icon = Icons.Rounded.ChatBubble,
+                    icon = MiuixIcons.Symbol.NewMessage,
                     empty = draft.context.isEmpty(),
                     placeholder = "背景信息（如预约人姓名、订单号）",
                     single = false,
@@ -396,7 +397,7 @@ internal fun CallTaskTabContent(
                     color = colors.dividerLine.copy(alpha = 0.5f),
                 )
                 CallFieldRowFrame(
-                    icon = Icons.Rounded.Key,
+                    icon = MiuixIcons.Symbol.Key,
                     empty = draft.constraints.isEmpty(),
                     placeholder = "限制条件（如不要答应付费、不要透露证件号）",
                     single = false,
@@ -524,7 +525,7 @@ private fun TaskReviewField(label: String, value: String) {
 
 @Composable
 private fun CallFieldRowFrame(
-    icon: ImageVector,
+    icon: VariableSymbol,
     empty: Boolean,
     placeholder: String,
     single: Boolean,
@@ -599,7 +600,7 @@ private fun CallQuestionsFieldRow(
 
     val canAdd = pending.isNotBlank() && questions.size < MAX_QUESTIONS
     CallFieldRowFrame(
-        icon = Icons.AutoMirrored.Rounded.Article,
+        icon = MiuixIcons.Symbol.Document,
         empty = pending.isEmpty(),
         placeholder = "添加要问的问题（回车或点 + 添加）",
         single = questions.isEmpty(),
@@ -613,7 +614,7 @@ private fun CallQuestionsFieldRow(
                         .testTag("call-task-question-add"),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Add,
+                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Add),
                         contentDescription = "添加问题",
                         tint = colors.primary,
                         modifier = Modifier.size(18.dp),
@@ -680,7 +681,7 @@ private fun CallQuestionsFieldRow(
                                     },
                             )
                             Icon(
-                                imageVector = Icons.Rounded.Close,
+                                painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
                                 contentDescription = "删除问题 $item",
                                 tint = colors.onSurfaceVariantSummary,
                                 modifier = Modifier

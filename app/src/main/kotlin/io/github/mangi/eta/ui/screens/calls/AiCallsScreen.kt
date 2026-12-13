@@ -31,15 +31,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Call
-import androidx.compose.material.icons.rounded.CallEnd
-import androidx.compose.material.icons.rounded.MicOff
-import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -83,8 +74,18 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Ai
+import top.yukonga.miuix.kmp.icon.symbol.Back
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Notifications
+import top.yukonga.miuix.kmp.icon.symbol.Phone
+import top.yukonga.miuix.kmp.icon.symbol.VolumeOff
+import top.yukonga.miuix.kmp.icon.symbol.VolumeUp
+import top.yukonga.miuix.kmp.icon.symbol.Waiting
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private enum class CallWorkspaceTab(val label: String) {
@@ -144,7 +145,7 @@ fun AiCallsScreen(onBack: () -> Unit) {
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Back),
                             contentDescription = stringResource(R.string.action_back),
                         )
                     }
@@ -158,7 +159,10 @@ fun AiCallsScreen(onBack: () -> Unit) {
                                 feedback = "已生成 1 条演示通话与跟进草稿"
                             },
                         ) {
-                            Icon(Icons.Rounded.AutoAwesome, contentDescription = "生成演示通话")
+                            Icon(
+                                painter = rememberSymbolPainter(MiuixIcons.Symbol.Ai),
+                                contentDescription = "生成演示通话",
+                            )
                         }
                     }
                 },
@@ -386,7 +390,7 @@ private fun LiveCallBannerCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                CallIconTile(icon = Icons.Rounded.Call, tone = tone)
+                CallIconTile(icon = MiuixIcons.Symbol.Phone, tone = tone)
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = liveCall.stateLabel,
@@ -431,7 +435,7 @@ private fun LiveCallBannerCard(
                     modifier = Modifier.weight(1f),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.MicOff,
+                        painter = rememberSymbolPainter(MiuixIcons.Symbol.VolumeOff),
                         contentDescription = null,
                         modifier = Modifier.size(15.dp),
                     )
@@ -442,7 +446,7 @@ private fun LiveCallBannerCard(
                     modifier = Modifier.weight(1f),
                 ) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+                        painter = rememberSymbolPainter(MiuixIcons.Symbol.VolumeUp),
                         contentDescription = null,
                         modifier = Modifier.size(15.dp),
                     )
@@ -453,7 +457,7 @@ private fun LiveCallBannerCard(
                     modifier = Modifier.weight(1f),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.CallEnd,
+                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
                         contentDescription = null,
                         tint = colors.error,
                         modifier = Modifier.size(15.dp),
@@ -536,7 +540,7 @@ private fun ReceiveAutoAnswerCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             CallIconTile(
-                icon = Icons.Rounded.Notifications,
+                icon = MiuixIcons.Symbol.Notifications,
                 tone = when {
                     !config.enabled -> CallTileTone.Neutral
                     missingCount > 0 -> CallTileTone.Warn
@@ -590,7 +594,7 @@ private fun ReceiveRulesCard(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Schedule,
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Waiting),
                             contentDescription = null,
                             tint = colors.onSurfaceVariantSummary,
                             modifier = Modifier.size(16.dp),

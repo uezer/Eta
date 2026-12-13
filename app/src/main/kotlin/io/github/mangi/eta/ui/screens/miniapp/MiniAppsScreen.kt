@@ -33,18 +33,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Apps
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.AutoFixHigh
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.RssFeed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -58,7 +46,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -87,6 +74,20 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.icon.symbol.Ai
+import top.yukonga.miuix.kmp.icon.symbol.AiWriting
+import top.yukonga.miuix.kmp.icon.symbol.Back
+import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.Forward
+import top.yukonga.miuix.kmp.icon.symbol.GridView
+import top.yukonga.miuix.kmp.icon.symbol.MoreConnections
+import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.icon.symbol.Waiting
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private const val GRID_COLUMNS = 4
@@ -135,7 +136,7 @@ fun MiniAppsScreen(onBack: () -> Unit) {
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Back),
                             contentDescription = stringResource(R.string.action_back),
                         )
                     }
@@ -144,7 +145,7 @@ fun MiniAppsScreen(onBack: () -> Unit) {
                     if (BuildConfig.DEBUG) {
                         IconButton(onClick = { store.seedDemoApp() }) {
                             Icon(
-                                imageVector = Icons.Rounded.AutoAwesome,
+                                painter = rememberSymbolPainter(MiuixIcons.Symbol.Ai),
                                 contentDescription = "添加演示小应用",
                             )
                         }
@@ -181,7 +182,7 @@ fun MiniAppsScreen(onBack: () -> Unit) {
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Add,
+                                painter = rememberSymbolPainter(MiuixIcons.Symbol.Add),
                                 contentDescription = null,
                                 tint = colors.primary,
                                 modifier = Modifier.size(20.dp),
@@ -209,7 +210,7 @@ fun MiniAppsScreen(onBack: () -> Unit) {
                             )
                         }
                         Icon(
-                            imageVector = Icons.Rounded.ChevronRight,
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronForward),
                             contentDescription = null,
                             tint = colors.onSurfaceVariantSummary,
                             modifier = Modifier.size(18.dp),
@@ -403,7 +404,7 @@ private fun MiniAppsEmptyState(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = Icons.Rounded.Apps,
+                painter = rememberSymbolPainter(MiuixIcons.Symbol.GridView),
                 contentDescription = null,
                 tint = colors.onSurfaceVariantSummary,
                 modifier = Modifier.size(26.dp),
@@ -593,7 +594,7 @@ private fun MiniAppCreateSheet(
                     ) {
                         if (active) {
                             Icon(
-                                imageVector = Icons.Rounded.Check,
+                                painter = rememberSymbolPainter(MiuixIcons.Symbol.Ok),
                                 contentDescription = null,
                                 tint = Color.White,
                                 modifier = Modifier.size(16.dp),
@@ -716,33 +717,33 @@ private fun MiniAppTileActionSheet(
         }
 
         TileActionRow(
-            icon = Icons.AutoMirrored.Rounded.OpenInNew,
+            icon = MiuixIcons.Symbol.Forward,
             label = "打开小应用",
             onClick = onOpen,
         )
         HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = colors.dividerLine)
         TileActionRow(
-            icon = Icons.Rounded.AutoFixHigh,
+            icon = MiuixIcons.Symbol.AiWriting,
             label = "AI 迭代修改",
             onClick = onAiEdit,
         )
         HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = colors.dividerLine)
         TileActionRow(
-            icon = Icons.Rounded.RssFeed,
+            icon = MiuixIcons.Symbol.MoreConnections,
             label = "管理数据来源",
             trailing = if (app.feeds.isNotEmpty()) "${app.feeds.size}" else null,
             onClick = onFeeds,
         )
         HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = colors.dividerLine)
         TileActionRow(
-            icon = Icons.Rounded.History,
+            icon = MiuixIcons.Symbol.Waiting,
             label = "版本历史与回滚",
             trailing = "v${app.activeVersion}",
             onClick = onVersions,
         )
         HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = colors.dividerLine)
         TileActionRow(
-            icon = Icons.Rounded.DeleteOutline,
+            icon = MiuixIcons.Symbol.Delete,
             label = "删除小应用",
             destructive = true,
             onClick = onDelete,
@@ -753,7 +754,7 @@ private fun MiniAppTileActionSheet(
 
 @Composable
 private fun TileActionRow(
-    icon: ImageVector,
+    icon: VariableSymbol,
     label: String,
     trailing: String? = null,
     destructive: Boolean = false,
@@ -770,7 +771,7 @@ private fun TileActionRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Icon(
-            imageVector = icon,
+            painter = rememberSymbolPainter(icon),
             contentDescription = null,
             tint = tint,
             modifier = Modifier.size(20.dp),

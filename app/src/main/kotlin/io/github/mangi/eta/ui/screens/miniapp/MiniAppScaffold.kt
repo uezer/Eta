@@ -34,17 +34,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.AutoFixHigh
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Code
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.RssFeed
-import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -57,7 +46,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -89,6 +77,19 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.AiWriting
+import top.yukonga.miuix.kmp.icon.symbol.Back
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.Document
+import top.yukonga.miuix.kmp.icon.symbol.MemoryFunction
+import top.yukonga.miuix.kmp.icon.symbol.More
+import top.yukonga.miuix.kmp.icon.symbol.MoreConnections
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
+import top.yukonga.miuix.kmp.icon.symbol.Waiting
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 internal enum class MiniAppRunnerSheet { NONE, FEEDS, VERSIONS, LOGS, AI_EDIT, SOURCE }
@@ -96,7 +97,7 @@ internal enum class MiniAppRunnerSheet { NONE, FEEDS, VERSIONS, LOGS, AI_EDIT, S
 /** 小应用顶栏更多菜单的一项（对标 Mika MiniAppMenuItem）。 */
 internal data class MiniAppMenuItem(
     val label: String,
-    val icon: ImageVector,
+    val icon: VariableSymbol,
     val trailing: String? = null,
     val destructive: Boolean = false,
     val dividerBefore: Boolean = false,
@@ -156,35 +157,35 @@ internal fun MiniAppRunnerScaffold(
     val menuItems = listOf(
         MiniAppMenuItem(
             label = "数据来源",
-            icon = Icons.Rounded.RssFeed,
+            icon = MiuixIcons.Symbol.MoreConnections,
             trailing = if (app.feeds.isNotEmpty()) "${app.feeds.size}" else null,
             onClick = { sheet = MiniAppRunnerSheet.FEEDS },
         ),
         MiniAppMenuItem(
             label = "版本历史",
-            icon = Icons.Rounded.History,
+            icon = MiuixIcons.Symbol.Waiting,
             trailing = "v${app.activeVersion}",
             onClick = { sheet = MiniAppRunnerSheet.VERSIONS },
         ),
         MiniAppMenuItem(
             label = "日志与数据",
-            icon = Icons.Rounded.Storage,
+            icon = MiuixIcons.Symbol.MemoryFunction,
             trailing = if (app.logs.isNotEmpty()) "${app.logs.size}" else null,
             onClick = { sheet = MiniAppRunnerSheet.LOGS },
         ),
         MiniAppMenuItem(
             label = "AI 迭代修改",
-            icon = Icons.Rounded.AutoFixHigh,
+            icon = MiuixIcons.Symbol.AiWriting,
             onClick = { sheet = MiniAppRunnerSheet.AI_EDIT },
         ),
         MiniAppMenuItem(
             label = "HTML 源码",
-            icon = Icons.Rounded.Code,
+            icon = MiuixIcons.Symbol.Document,
             onClick = { sheet = MiniAppRunnerSheet.SOURCE },
         ),
         MiniAppMenuItem(
             label = "刷新页面",
-            icon = Icons.Rounded.Refresh,
+            icon = MiuixIcons.Symbol.Refresh,
             onClick = {
                 webViewRef?.reload()
                 Toast.makeText(context, "已刷新", Toast.LENGTH_SHORT).show()
@@ -192,7 +193,7 @@ internal fun MiniAppRunnerScaffold(
         ),
         MiniAppMenuItem(
             label = "删除小应用",
-            icon = Icons.Rounded.DeleteOutline,
+            icon = MiuixIcons.Symbol.Delete,
             destructive = true,
             dividerBefore = true,
             onClick = { confirmDelete = true },
@@ -206,7 +207,7 @@ internal fun MiniAppRunnerScaffold(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Back),
                             contentDescription = "返回",
                         )
                     }
@@ -214,13 +215,13 @@ internal fun MiniAppRunnerScaffold(
                 actions = {
                     IconButton(onClick = { sheet = MiniAppRunnerSheet.AI_EDIT }) {
                         Icon(
-                            imageVector = Icons.Rounded.AutoFixHigh,
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.AiWriting),
                             contentDescription = "AI 迭代修改",
                         )
                     }
                     IconButton(onClick = { sheet = MiniAppRunnerSheet.FEEDS }) {
                         Icon(
-                            imageVector = Icons.Rounded.RssFeed,
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.MoreConnections),
                             contentDescription = "数据来源",
                         )
                     }
@@ -322,7 +323,7 @@ private fun MiniAppOverflowMenu(items: List<MiniAppMenuItem>) {
     Box {
         IconButton(onClick = { expanded = true }) {
             Icon(
-                imageVector = Icons.Rounded.MoreVert,
+                painter = rememberSymbolPainter(MiuixIcons.Symbol.More),
                 contentDescription = "更多",
             )
         }
@@ -363,7 +364,7 @@ private fun MiniAppOverflowMenu(items: List<MiniAppMenuItem>) {
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             Icon(
-                                imageVector = item.icon,
+                                painter = rememberSymbolPainter(item.icon),
                                 contentDescription = null,
                                 tint = tint,
                                 modifier = Modifier.size(19.dp),
@@ -639,7 +640,7 @@ internal fun MiniAppBottomSheet(
                     }
                     IconButton(onClick = onDismiss) {
                         Icon(
-                            imageVector = Icons.Rounded.Close,
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
                             contentDescription = "关闭",
                             tint = colors.onSurfaceVariantSummary,
                             modifier = Modifier.size(20.dp),

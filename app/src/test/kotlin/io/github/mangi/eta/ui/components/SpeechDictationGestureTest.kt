@@ -32,6 +32,7 @@ import io.github.mangi.eta.agent.voice.ui.EtaSpeechPhase
 import io.github.mangi.eta.agent.voice.audio.SpeechAudioCapture
 import io.github.mangi.eta.agent.voice.asr.SpeechInputController
 import io.github.mangi.eta.data.model.AppearanceSettings
+import io.github.mangi.eta.data.model.AsrProvider
 import io.github.mangi.eta.data.model.SpeechCredentials
 import io.github.mangi.eta.data.model.SpeechSettings
 import io.github.mangi.eta.ui.app.AgentAppTheme
@@ -217,7 +218,7 @@ class SpeechDictationGestureTest {
                     session.attach(onReady, onPreview, onEndpoint)
                     session.awaitTranscript()
                 },
-                loadSettings = { SpeechSettings(recognitionEnabled = true) },
+                loadSettings = { SpeechSettings(asr = AsrProvider.QWEN_REALTIME, recognitionEnabled = true) },
                 loadCredentials = { SpeechCredentials(qwenAsr = "test-key", doubaoAsr = "test-key") },
                 onHoldResult = holdResults::add,
                 onResult = tapResults::add,

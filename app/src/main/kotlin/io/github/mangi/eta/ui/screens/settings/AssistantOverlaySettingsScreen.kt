@@ -19,9 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -76,8 +73,13 @@ import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import top.yukonga.miuix.kmp.glass.GlassDropdownPreference
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.CollapseList
+import top.yukonga.miuix.kmp.icon.symbol.ExpandList
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -739,7 +741,7 @@ private fun ArcEntriesPickerContent(
                         )
                     }
                     SlotOrderButton(
-                        icon = Icons.Rounded.KeyboardArrowUp,
+                        icon = MiuixIcons.Symbol.CollapseList,
                         contentDescription = "上移",
                         enabled = index > 0,
                         onClick = {
@@ -753,7 +755,7 @@ private fun ArcEntriesPickerContent(
                         },
                     )
                     SlotOrderButton(
-                        icon = Icons.Rounded.KeyboardArrowDown,
+                        icon = MiuixIcons.Symbol.ExpandList,
                         contentDescription = "下移",
                         enabled = index < selectedSlots.lastIndex,
                         onClick = {
@@ -820,7 +822,7 @@ private fun ArcEntriesPickerContent(
 
 @Composable
 private fun SlotOrderButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: VariableSymbol,
     contentDescription: String,
     enabled: Boolean,
     onClick: () -> Unit,
@@ -835,7 +837,7 @@ private fun SlotOrderButton(
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            imageVector = icon,
+            painter = rememberSymbolPainter(icon),
             contentDescription = contentDescription,
             tint = MiuixTheme.colorScheme.onSurface,
             modifier = Modifier.size(18.dp),

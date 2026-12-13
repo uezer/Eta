@@ -48,20 +48,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -77,7 +63,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -112,7 +97,22 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Ai
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Copy
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.Download
+import top.yukonga.miuix.kmp.icon.symbol.Error2
+import top.yukonga.miuix.kmp.icon.symbol.Info
+import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.icon.symbol.Play
+import top.yukonga.miuix.kmp.icon.symbol.Prohibit
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
+import top.yukonga.miuix.kmp.icon.symbol.Wlan
 import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Locale
 
@@ -287,7 +287,7 @@ fun VoicePacksScreen(onBack: () -> Unit) {
                     },
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.AutoAwesome,
+                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Ai),
                         contentDescription = "安装 Debug 校验包",
                     )
                 }
@@ -319,7 +319,7 @@ fun VoicePacksScreen(onBack: () -> Unit) {
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Wifi,
+                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Wlan),
                         contentDescription = null,
                         tint = colors.primary,
                         modifier = Modifier.size(18.dp),
@@ -568,7 +568,9 @@ private fun NoticeBanner(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Icon(
-            imageVector = if (notice.isError) Icons.Rounded.ErrorOutline else Icons.Rounded.Info,
+            painter = rememberSymbolPainter(
+                if (notice.isError) MiuixIcons.Symbol.Error2 else MiuixIcons.Symbol.Info,
+            ),
             contentDescription = null,
             tint = toneColor,
             modifier = Modifier.size(16.dp),
@@ -587,7 +589,7 @@ private fun NoticeBanner(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = Icons.Rounded.Close,
+                painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
                 contentDescription = "关闭提示",
                 tint = toneColor.copy(alpha = 0.8f),
                 modifier = Modifier.size(14.dp),
@@ -743,7 +745,7 @@ private fun VoicePackRow(
                     )
                     PackActionButton(
                         label = "取消",
-                        icon = Icons.Rounded.Close,
+                        icon = MiuixIcons.Symbol.Close1,
                         style = PackActionStyle.TONAL,
                         onClick = onCancel,
                         modifier = Modifier.testTag("voice-pack-cancel-${pack.id}"),
@@ -780,7 +782,7 @@ private fun VoicePackRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.ErrorOutline,
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Error2),
                     contentDescription = null,
                     tint = StatusError,
                     modifier = Modifier.size(14.dp),
@@ -806,7 +808,7 @@ private fun VoicePackRow(
                         if (!isActive) {
                             PackActionButton(
                                 label = "设为默认",
-                                icon = Icons.Rounded.Check,
+                                icon = MiuixIcons.Symbol.Ok,
                                 style = PackActionStyle.PRIMARY,
                                 onClick = onActivate,
                                 modifier = Modifier.testTag("voice-pack-activate-${pack.id}"),
@@ -819,14 +821,14 @@ private fun VoicePackRow(
                         )
                         PackActionButton(
                             label = "删除",
-                            icon = Icons.Rounded.DeleteOutline,
+                            icon = MiuixIcons.Symbol.Delete,
                             style = PackActionStyle.DESTRUCTIVE,
                             onClick = onDelete,
                             modifier = Modifier.testTag("voice-pack-delete-${pack.id}"),
                         )
                         PackActionButton(
                             label = "重新下载",
-                            icon = Icons.Rounded.Refresh,
+                            icon = MiuixIcons.Symbol.Refresh,
                             style = PackActionStyle.GHOST,
                             onClick = onDownload,
                             modifier = Modifier.testTag("voice-pack-redownload-${pack.id}"),
@@ -835,7 +837,7 @@ private fun VoicePackRow(
                     else -> {
                         PackActionButton(
                             label = if (isFailed) "重试" else "下载",
-                            icon = if (isFailed) Icons.Rounded.Refresh else Icons.Rounded.Download,
+                            icon = if (isFailed) MiuixIcons.Symbol.Refresh else MiuixIcons.Symbol.Download,
                             style = PackActionStyle.PRIMARY,
                             onClick = onDownload,
                             modifier = Modifier.testTag("voice-pack-download-${pack.id}"),
@@ -843,7 +845,7 @@ private fun VoicePackRow(
                         if (isFailed && !mirrorEnabled) {
                             PackActionButton(
                                 label = "开启镜像并重试",
-                                icon = Icons.Rounded.Refresh,
+                                icon = MiuixIcons.Symbol.Refresh,
                                 style = PackActionStyle.TONAL,
                                 onClick = onEnableMirrorAndRetry,
                             )
@@ -855,7 +857,7 @@ private fun VoicePackRow(
                         )
                         PackActionButton(
                             label = "复制地址",
-                            icon = Icons.Rounded.ContentCopy,
+                            icon = MiuixIcons.Symbol.Copy,
                             style = PackActionStyle.GHOST,
                             onClick = onCopyUrl,
                             modifier = Modifier.testTag("voice-pack-copy-${pack.id}"),
@@ -896,7 +898,7 @@ private fun VoicePackStatusBadge(
         )
         isInstalled && isActive -> StatusBadge(
             text = "当前默认",
-            icon = Icons.Rounded.CheckCircle,
+            icon = MiuixIcons.Symbol.Ok,
             textColor = colors.primary,
             backgroundColor = colors.primary.copy(alpha = 0.14f),
             modifier = Modifier.testTag("voice-pack-status-$packId"),
@@ -922,7 +924,7 @@ private fun StatusBadge(
     textColor: Color,
     backgroundColor: Color,
     modifier: Modifier = Modifier,
-    icon: ImageVector? = null,
+    icon: VariableSymbol? = null,
 ) {
     Row(
         modifier = modifier
@@ -934,7 +936,7 @@ private fun StatusBadge(
     ) {
         if (icon != null) {
             Icon(
-                imageVector = icon,
+                painter = rememberSymbolPainter(icon),
                 contentDescription = null,
                 tint = textColor,
                 modifier = Modifier.size(12.dp),
@@ -1030,7 +1032,7 @@ private fun PreviewActionButton(
             PreviewWaveIndicator(color = contentColor)
         } else {
             Icon(
-                imageVector = Icons.Rounded.PlayArrow,
+                painter = rememberSymbolPainter(MiuixIcons.Symbol.Play),
                 contentDescription = null,
                 tint = contentColor,
                 modifier = Modifier.size(15.dp),
@@ -1045,7 +1047,7 @@ private fun PreviewActionButton(
         )
         if (isPlaying) {
             Icon(
-                imageVector = Icons.Rounded.Stop,
+                painter = rememberSymbolPainter(MiuixIcons.Symbol.Prohibit),
                 contentDescription = null,
                 tint = contentColor,
                 modifier = Modifier.size(13.dp),
@@ -1098,7 +1100,7 @@ private fun PackActionButton(
     style: PackActionStyle,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    icon: ImageVector? = null,
+    icon: VariableSymbol? = null,
 ) {
     val colors = MiuixTheme.colorScheme
     val backgroundColor = when (style) {
@@ -1126,7 +1128,7 @@ private fun PackActionButton(
     ) {
         if (icon != null) {
             Icon(
-                imageVector = icon,
+                painter = rememberSymbolPainter(icon),
                 contentDescription = null,
                 tint = contentColor,
                 modifier = Modifier.size(14.dp),

@@ -18,12 +18,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Archive
-import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.Unarchive
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -66,6 +60,13 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.icon.symbol.Back
+import top.yukonga.miuix.kmp.icon.symbol.Compress
+import top.yukonga.miuix.kmp.icon.symbol.Folder
+import top.yukonga.miuix.kmp.icon.symbol.Import
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 
@@ -128,12 +129,18 @@ internal fun ConversationProjectsScreen(
                 scrollBehavior = scrollBehavior,
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.action_back))
+                        Icon(
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Back),
+                            contentDescription = stringResource(R.string.action_back),
+                        )
                     }
                 },
                 actions = {
                     IconButton(onClick = { showCreateProjectDialog = true }) {
-                        Icon(Icons.Rounded.Add, contentDescription = "新建项目分组")
+                        Icon(
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Add),
+                            contentDescription = "新建项目分组",
+                        )
                     }
                 },
             )
@@ -313,7 +320,11 @@ internal fun ConversationProjectsScreen(
                                 }
                             }
                             IconButton(onClick = { projectTarget = item }) {
-                                Icon(Icons.Rounded.Folder, contentDescription = null, tint = MiuixTheme.colorScheme.primary)
+                                Icon(
+                                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Folder),
+                                    contentDescription = null,
+                                    tint = MiuixTheme.colorScheme.primary,
+                                )
                             }
                             IconButton(onClick = {
                                 scope.launch {
@@ -325,7 +336,9 @@ internal fun ConversationProjectsScreen(
                                 }
                             }) {
                                 Icon(
-                                    imageVector = if (item.archivedAtMs == null) Icons.Rounded.Archive else Icons.Rounded.Unarchive,
+                                    painter = rememberSymbolPainter(
+                                        if (item.archivedAtMs == null) MiuixIcons.Symbol.Compress else MiuixIcons.Symbol.Import,
+                                    ),
                                     contentDescription = null,
                                     tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                 )

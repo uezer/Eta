@@ -27,11 +27,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.BugReport
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -76,6 +71,12 @@ import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Back
+import top.yukonga.miuix.kmp.icon.symbol.Maintenance
+import top.yukonga.miuix.kmp.icon.symbol.Pause
+import top.yukonga.miuix.kmp.icon.symbol.Play
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import java.io.File
@@ -219,7 +220,10 @@ internal fun RunTimelineScreen(
                 scrollBehavior = scrollBehavior,
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.action_back))
+                        Icon(
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Back),
+                            contentDescription = stringResource(R.string.action_back),
+                        )
                     }
                 },
                 actions = {
@@ -240,7 +244,10 @@ internal fun RunTimelineScreen(
                                 Toast.makeText(context, "已加载 Debug 演示报告", Toast.LENGTH_SHORT).show()
                             },
                         ) {
-                            Icon(Icons.Rounded.BugReport, contentDescription = "生成演示报告")
+                            Icon(
+                                painter = rememberSymbolPainter(MiuixIcons.Symbol.Maintenance),
+                                contentDescription = "生成演示报告",
+                            )
                         }
                     }
                 },
@@ -611,7 +618,9 @@ internal fun RunTimelineScreen(
                                                 },
                                             ) {
                                                 Icon(
-                                                    imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                                    painter = rememberSymbolPainter(
+                                                        if (isPlaying) MiuixIcons.Symbol.Pause else MiuixIcons.Symbol.Play,
+                                                    ),
                                                     contentDescription = if (isPlaying) "暂停播放" else "自动播放",
                                                     tint = MiuixTheme.colorScheme.primary,
                                                 )

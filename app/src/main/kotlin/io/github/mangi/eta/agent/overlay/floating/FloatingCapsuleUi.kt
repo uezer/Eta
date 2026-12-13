@@ -22,15 +22,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.ChatBubbleOutline
-import androidx.compose.material.icons.rounded.Keyboard
-import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.PictureInPictureAlt
-import androidx.compose.material.icons.rounded.ViewAgenda
-import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -47,7 +38,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.Layout
@@ -66,6 +56,17 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Ai
+import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
+import top.yukonga.miuix.kmp.icon.symbol.Hide
+import top.yukonga.miuix.kmp.icon.symbol.Keyboard
+import top.yukonga.miuix.kmp.icon.symbol.ListView
+import top.yukonga.miuix.kmp.icon.symbol.Mic
+import top.yukonga.miuix.kmp.icon.symbol.NewMessage
+import top.yukonga.miuix.kmp.icon.symbol.SmallWindow
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private const val ARC_IN_MS = 260
@@ -120,7 +121,7 @@ internal fun FloatingCapsuleEdgeTab(
             )
         }
         Icon(
-            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronForward),
             contentDescription = stringResource(R.string.floating_capsule_title),
             tint = tint,
             modifier = Modifier
@@ -224,7 +225,7 @@ internal fun FloatingCapsuleBall(
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            imageVector = Icons.Rounded.AutoAwesome,
+            painter = rememberSymbolPainter(MiuixIcons.Symbol.Ai),
             contentDescription = stringResource(R.string.floating_capsule_title),
             tint = MiuixTheme.colorScheme.primary,
             modifier = Modifier.size(22.dp),
@@ -385,13 +386,13 @@ private fun ArcMenuRow(
         FloatingArcAction.OPEN_APP -> stringResource(R.string.floating_capsule_action_open_app)
         FloatingArcAction.HIDE -> stringResource(R.string.floating_capsule_action_hide)
     }
-    val icon: ImageVector = when (action) {
-        FloatingArcAction.PROGRESS -> Icons.Rounded.ViewAgenda
-        FloatingArcAction.ASK_SCREEN -> Icons.Rounded.PictureInPictureAlt
-        FloatingArcAction.VOICE -> Icons.Rounded.Mic
-        FloatingArcAction.TYPE -> Icons.Rounded.Keyboard
-        FloatingArcAction.OPEN_APP -> Icons.Rounded.ChatBubbleOutline
-        FloatingArcAction.HIDE -> Icons.Rounded.VisibilityOff
+    val icon: VariableSymbol = when (action) {
+        FloatingArcAction.PROGRESS -> MiuixIcons.Symbol.ListView
+        FloatingArcAction.ASK_SCREEN -> MiuixIcons.Symbol.SmallWindow
+        FloatingArcAction.VOICE -> MiuixIcons.Symbol.Mic
+        FloatingArcAction.TYPE -> MiuixIcons.Symbol.Keyboard
+        FloatingArcAction.OPEN_APP -> MiuixIcons.Symbol.NewMessage
+        FloatingArcAction.HIDE -> MiuixIcons.Symbol.Hide
     }
     val isPrimary = action == FloatingArcAction.ASK_SCREEN
     val isAccent = action == FloatingArcAction.PROGRESS && activeRunCount > 0
@@ -430,7 +431,7 @@ private fun ArcMenuRow(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = icon,
+                painter = rememberSymbolPainter(icon),
                 contentDescription = label,
                 tint = iconTint,
                 modifier = Modifier.size(20.dp),

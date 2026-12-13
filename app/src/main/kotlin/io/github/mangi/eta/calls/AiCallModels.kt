@@ -1,6 +1,7 @@
 package io.github.mangi.eta.calls
 
 import android.content.Context
+import io.github.mangi.eta.agent.model.AgentMessage
 import io.github.mangi.eta.agent.model.provider.ProviderClientFactory
 import io.github.mangi.eta.agent.model.provider.ProviderRequest
 import io.github.mangi.eta.agent.model.provider.ProviderRequestPurpose
@@ -105,11 +106,18 @@ object AiCallSummaryGenerator {
     suspend fun generate(entry: CallHistoryEntry): Pair<String, String> = withContext(Dispatchers.IO) {
         val baseConfig = RuntimeConfigRepository.currentRuntimeConfig() ?: return@withContext fallbackSummary(entry)
         val prompt = """请根据以下通话记录，输出 JSON（不要 Markdown 代码块）：{"summary":"一句话通话要点","draft":"给对方的简短跟进短信草稿（200字以内）"}\n号码：${entry.number}\n记录：${entry.transcript}"""
-        val config = baseConfig.copy(systemPrompt = "你是专业通话秘书，只返回合法 JSON。")
-        val req = ProviderRequest(config, JSONArray().put(JSONObject().put("role", "user").put("content", prompt)), JSONArray(), "eta-call-summary", ProviderRequestPurpose.COMPACTION)
+        val sysPrompt = "你是专业通话秘书，只返回合法 JSON。"
+        val config = baseConfig.copy(systemPrompt = sysPrompt)
+        val req = ProviderRequest(
+            config = config,
+            messages = listOf(AgentMessage.system(sysPrompt), AgentMessage.userText(prompt)),
+            tools = emptyList(),
+            sessionId = "eta-call-summary",
+            purpose = ProviderRequestPurpose.COMPACTION,
+        )
         try {
             val raw = runInterruptible { ProviderClientFactory.getClient(config).complete(req, AgentRunController()) }
-                .assistantMessage.optString("content").trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
+                .assistantMessage.textContent.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
             val obj = JSONObject(raw)
             val sum = obj.optString("summary").trim().ifBlank { fallbackSummary(entry).first }
             val draft = obj.optString("draft").trim().take(AiCallStore.MAX_FOLLOWUP_CHARS).ifBlank { fallbackSummary(entry).second }

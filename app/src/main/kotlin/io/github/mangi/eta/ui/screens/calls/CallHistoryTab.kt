@@ -27,18 +27,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Notes
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Call
-import androidx.compose.material.icons.rounded.ChatBubble
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Phone
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Sms
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -69,6 +57,17 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Ai
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Copy
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.NewMessage
+import top.yukonga.miuix.kmp.icon.symbol.Notes
+import top.yukonga.miuix.kmp.icon.symbol.Phone
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
+import top.yukonga.miuix.kmp.icon.symbol.Search
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.text.DateFormat
 import java.util.Date
@@ -139,7 +138,7 @@ internal fun CallHistoryTabContent(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    CallIconTile(icon = Icons.Rounded.Call, tone = CallTileTone.Neutral)
+                    CallIconTile(icon = MiuixIcons.Symbol.Phone, tone = CallTileTone.Neutral)
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(
                             text = "暂无通话记录",
@@ -170,7 +169,7 @@ internal fun CallHistoryTabContent(
             singleLine = true,
             leadingIcon = {
                 Icon(
-                    imageVector = Icons.Rounded.Search,
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Search),
                     contentDescription = null,
                     tint = colors.onSurfaceVariantSummary,
                     modifier = Modifier.padding(start = 10.dp).size(18.dp),
@@ -187,7 +186,7 @@ internal fun CallHistoryTabContent(
                         modifier = Modifier.testTag("call-history-clear-search"),
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Close,
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
                             contentDescription = "清空搜索",
                             tint = colors.onSurfaceVariantSummary,
                             modifier = Modifier.size(16.dp),
@@ -242,7 +241,7 @@ internal fun CallHistoryTabContent(
                         modifier = Modifier.testTag("call-history-reset-filters"),
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Refresh,
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Refresh),
                             contentDescription = null,
                             modifier = Modifier.size(16.dp),
                         )
@@ -304,7 +303,7 @@ internal fun CallHistoryTabContent(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                CallIconTile(icon = Icons.Rounded.DeleteOutline, tone = CallTileTone.Danger)
+                CallIconTile(icon = MiuixIcons.Symbol.Delete, tone = CallTileTone.Danger)
                 Text(
                     text = "清空全部通话记录",
                     fontSize = 14.sp,
@@ -399,7 +398,7 @@ private fun CallHistoryExpandableRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             CallIconTile(
-                icon = if (incoming) Icons.Rounded.Call else Icons.Rounded.Phone,
+                icon = MiuixIcons.Symbol.Phone,
                 tone = tone,
             )
             Column(
@@ -497,7 +496,7 @@ private fun CallHistoryExpandableRow(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 Icon(
-                                    imageVector = if (incoming) Icons.Rounded.Call else Icons.Rounded.Phone,
+                                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Phone),
                                     contentDescription = null,
                                     tint = callToneColor(tone),
                                     modifier = Modifier.size(14.dp),
@@ -541,7 +540,7 @@ private fun CallHistoryExpandableRow(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.AutoAwesome,
+                                painter = rememberSymbolPainter(MiuixIcons.Symbol.Ai),
                                 contentDescription = null,
                                 tint = colors.primary,
                                 modifier = Modifier.size(15.dp),
@@ -588,7 +587,7 @@ private fun CallHistoryExpandableRow(
                     entry.transcript.lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
                 }
                 CallAccordionCard(
-                    icon = Icons.Rounded.ChatBubble,
+                    icon = MiuixIcons.Symbol.NewMessage,
                     title = "原始通话逐字稿",
                     expanded = showTranscript,
                     trailingText = if (transcriptLines.isEmpty()) "无内容" else "${transcriptLines.size} 句",
@@ -717,7 +716,7 @@ private fun CallFollowUpDraftCard(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.Notes,
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Notes),
                     contentDescription = null,
                     tint = colors.primary,
                     modifier = Modifier.size(15.dp),
@@ -765,7 +764,7 @@ private fun CallFollowUpDraftCard(
                     .testTag("call-draft-copy"),
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.ContentCopy,
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Copy),
                     contentDescription = null,
                     modifier = Modifier.size(15.dp),
                 )
@@ -780,7 +779,7 @@ private fun CallFollowUpDraftCard(
                     .testTag("call-draft-send-sms"),
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Sms,
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.NewMessage),
                     contentDescription = null,
                     modifier = Modifier.size(15.dp),
                 )

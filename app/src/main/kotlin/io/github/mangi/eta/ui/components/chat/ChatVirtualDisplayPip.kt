@@ -34,14 +34,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.VolumeOff
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.CloseFullscreen
-import androidx.compose.material.icons.rounded.OpenInFull
-import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -83,6 +75,16 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Back
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Compress
+import top.yukonga.miuix.kmp.icon.symbol.ExpandLess
+import top.yukonga.miuix.kmp.icon.symbol.SmallWindow
+import top.yukonga.miuix.kmp.icon.symbol.VolumeOff
+import top.yukonga.miuix.kmp.icon.symbol.VolumeUp
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private val PipCollapsedWidth = 96.dp
@@ -180,7 +182,7 @@ internal fun ChatVirtualDisplayPipHost(
                     )
                 } else {
                     Icon(
-                        imageVector = Icons.Rounded.PictureInPictureAlt,
+                        painter = rememberSymbolPainter(MiuixIcons.Symbol.SmallWindow),
                         contentDescription = null,
                         tint = MiuixTheme.colorScheme.primary,
                         modifier = Modifier.size(15.dp),
@@ -551,7 +553,7 @@ private fun ChatPipWindow(
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     PipOverlayButton(
-                        icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                        icon = MiuixIcons.Symbol.Back,
                         contentDescription = "虚拟屏返回",
                         onClick = onVirtualDisplayBack,
                     )
@@ -565,7 +567,7 @@ private fun ChatPipWindow(
                 ) {
                     if (snapshot.packageName.isNotBlank()) {
                         PipOverlayButton(
-                            icon = if (isMuted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
+                            icon = if (isMuted) MiuixIcons.Symbol.VolumeOff else MiuixIcons.Symbol.VolumeUp,
                             contentDescription = stringResource(
                                 if (isMuted) R.string.floating_task_card_unmute else R.string.floating_task_card_mute,
                             ),
@@ -573,17 +575,17 @@ private fun ChatPipWindow(
                         )
                     }
                     PipOverlayButton(
-                        icon = Icons.Rounded.OpenInFull,
+                        icon = MiuixIcons.Symbol.ExpandLess,
                         contentDescription = stringResource(R.string.chat_pip_fullscreen),
                         onClick = onFullscreenTakeover,
                     )
                     PipOverlayButton(
-                        icon = Icons.Rounded.CloseFullscreen,
+                        icon = MiuixIcons.Symbol.Compress,
                         contentDescription = stringResource(R.string.floating_task_card_collapse),
                         onClick = onCollapse,
                     )
                     PipOverlayButton(
-                        icon = Icons.Rounded.Close,
+                        icon = MiuixIcons.Symbol.Close1,
                         contentDescription = stringResource(R.string.chat_pip_close),
                         onClick = onClose,
                     )
@@ -647,7 +649,7 @@ private fun ChatPipWindow(
 
 @Composable
 private fun PipOverlayButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: VariableSymbol,
     contentDescription: String,
     onClick: () -> Unit,
 ) {
@@ -660,7 +662,7 @@ private fun PipOverlayButton(
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            imageVector = icon,
+            painter = rememberSymbolPainter(icon),
             contentDescription = contentDescription,
             tint = Color.White,
             modifier = Modifier.size(15.dp),

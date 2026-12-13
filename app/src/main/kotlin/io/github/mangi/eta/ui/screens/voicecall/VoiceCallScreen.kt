@@ -58,14 +58,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.CallEnd
-import androidx.compose.material.icons.rounded.Keyboard
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.MicOff
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -89,7 +81,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -111,6 +102,16 @@ import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.ExpandList
+import top.yukonga.miuix.kmp.icon.symbol.Keyboard
+import top.yukonga.miuix.kmp.icon.symbol.Mic
+import top.yukonga.miuix.kmp.icon.symbol.Send
+import top.yukonga.miuix.kmp.icon.symbol.VolumeOff
+import top.yukonga.miuix.kmp.icon.symbol.VolumeUp
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.math.abs
 import kotlin.math.sin
@@ -226,7 +227,7 @@ fun VoiceCallScreen(onMinimizeBack: () -> Unit) {
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.KeyboardArrowDown,
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.ExpandList),
                     contentDescription = "收起",
                     modifier = Modifier.size(22.dp),
                     tint = colors.onSurfaceVariantSummary,
@@ -642,7 +643,7 @@ private fun CallDock(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             RoundToggle(
-                icon = if (muted) Icons.Rounded.MicOff else Icons.Rounded.Mic,
+                icon = if (muted) MiuixIcons.Symbol.VolumeOff else MiuixIcons.Symbol.Mic,
                 label = if (muted) "取消静音" else "静音",
                 on = muted,
                 enabled = active,
@@ -650,7 +651,7 @@ private fun CallDock(
             )
             Spacer(Modifier.size(8.dp))
             RoundToggle(
-                icon = Icons.Rounded.Keyboard,
+                icon = MiuixIcons.Symbol.Keyboard,
                 label = "打字输入",
                 on = typing && active,
                 enabled = active,
@@ -687,7 +688,7 @@ private fun CallDock(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.CallEnd,
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
                     contentDescription = "挂断",
                     modifier = Modifier.size(22.dp),
                     tint = Color.White,
@@ -708,7 +709,7 @@ private fun CallDock(
             // Symmetry spacer matching left-side second 48dp toggle + 8dp gap
             Spacer(Modifier.size(56.dp))
             RoundToggle(
-                icon = Icons.AutoMirrored.Rounded.VolumeUp,
+                icon = MiuixIcons.Symbol.VolumeUp,
                 label = if (speakerOn) "免提开" else "听筒",
                 on = speakerOn,
                 enabled = true,
@@ -720,7 +721,7 @@ private fun CallDock(
 
 @Composable
 private fun RoundToggle(
-    icon: ImageVector,
+    icon: VariableSymbol,
     label: String,
     on: Boolean,
     enabled: Boolean,
@@ -755,7 +756,7 @@ private fun RoundToggle(
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            imageVector = icon,
+            painter = rememberSymbolPainter(icon),
             contentDescription = label,
             modifier = Modifier.size(22.dp),
             tint = if (on) colors.background else colors.onSurface,
@@ -830,7 +831,7 @@ private fun TypeLine(onSend: (String) -> Unit, modifier: Modifier = Modifier) {
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = Icons.Rounded.ArrowUpward,
+                painter = rememberSymbolPainter(MiuixIcons.Symbol.Send),
                 contentDescription = "发送",
                 modifier = Modifier.size(18.dp),
                 tint = if (canSend) colors.onPrimary else colors.onSurfaceVariantSummary,

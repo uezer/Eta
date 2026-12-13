@@ -33,17 +33,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Computer
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Key
-import androidx.compose.material.icons.rounded.Link
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -87,8 +76,20 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassTextField
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Computer
+import top.yukonga.miuix.kmp.icon.symbol.Copy
+import top.yukonga.miuix.kmp.icon.symbol.Error2
+import top.yukonga.miuix.kmp.icon.symbol.Hide
+import top.yukonga.miuix.kmp.icon.symbol.Key
+import top.yukonga.miuix.kmp.icon.symbol.MoreConnections
+import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.icon.symbol.Show
+import top.yukonga.miuix.kmp.icon.symbol.Tune
+import top.yukonga.miuix.kmp.icon.symbol.Waiting
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private const val DEFAULT_REMOTE_PORT = 18765
@@ -319,7 +320,7 @@ fun RemoteAccessScreen(onBack: () -> Unit) {
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.History,
+                                painter = rememberSymbolPainter(MiuixIcons.Symbol.Waiting),
                                 contentDescription = null,
                                 tint = MiuixTheme.colorScheme.onSurface,
                                 modifier = Modifier.size(18.dp),
@@ -452,7 +453,7 @@ fun RemoteAccessScreen(onBack: () -> Unit) {
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Key,
+                                painter = rememberSymbolPainter(MiuixIcons.Symbol.Key),
                                 contentDescription = null,
                                 tint = MiuixTheme.colorScheme.primary,
                                 modifier = Modifier.size(18.dp),
@@ -462,7 +463,9 @@ fun RemoteAccessScreen(onBack: () -> Unit) {
                     endActions = {
                         IconButton(onClick = { showTokenPlain = !showTokenPlain }) {
                             Icon(
-                                imageVector = if (showTokenPlain) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
+                                painter = rememberSymbolPainter(
+                                    if (showTokenPlain) MiuixIcons.Symbol.Show else MiuixIcons.Symbol.Hide,
+                                ),
                                 contentDescription = if (showTokenPlain) "隐藏令牌" else "显示令牌",
                                 tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             )
@@ -516,7 +519,7 @@ fun RemoteAccessScreen(onBack: () -> Unit) {
                             contentAlignment = Alignment.Center,
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Tune,
+                                painter = rememberSymbolPainter(MiuixIcons.Symbol.Tune),
                                 contentDescription = null,
                                 tint = MiuixTheme.colorScheme.onSurface,
                                 modifier = Modifier.size(18.dp),
@@ -538,7 +541,7 @@ fun RemoteAccessScreen(onBack: () -> Unit) {
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Link,
+                                    painter = rememberSymbolPainter(MiuixIcons.Symbol.MoreConnections),
                                     contentDescription = null,
                                     tint = MiuixTheme.colorScheme.onSurface,
                                     modifier = Modifier.size(18.dp),
@@ -620,11 +623,13 @@ private fun RemoteConnectionStatusBanner(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = when {
-                            hasError -> Icons.Rounded.ErrorOutline
-                            hasRequests -> Icons.Rounded.CheckCircle
-                            else -> Icons.Rounded.Computer
-                        },
+                        painter = rememberSymbolPainter(
+                            when {
+                                hasError -> MiuixIcons.Symbol.Error2
+                                hasRequests -> MiuixIcons.Symbol.Ok
+                                else -> MiuixIcons.Symbol.Computer
+                            },
+                        ),
                         contentDescription = null,
                         tint = statusColor,
                         modifier = Modifier.size(22.dp),
@@ -1127,7 +1132,7 @@ private fun CodeBlockSurface(
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Icon(
-                imageVector = Icons.Rounded.ContentCopy,
+                painter = rememberSymbolPainter(MiuixIcons.Symbol.Copy),
                 contentDescription = null,
                 tint = colors.primary,
                 modifier = Modifier.size(13.dp),

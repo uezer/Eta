@@ -16,9 +16,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Contacts
-import androidx.compose.material.icons.rounded.Label
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -54,6 +51,9 @@ import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Bookmark
+import top.yukonga.miuix.kmp.icon.symbol.Contacts
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Date
@@ -484,7 +484,7 @@ private fun LearnTopicsPage(
                     ListEmptyState(
                         title = "暂无已归纳话题",
                         summary = "Eta 会从快递、会议、外卖、账单等通知中自动提取你关注的主题。",
-                        icon = Icons.Rounded.Label,
+                        icon = MiuixIcons.Symbol.Bookmark,
                     )
                 } else {
                     state.learnedTopics.forEachIndexed { index, topic ->
@@ -547,7 +547,7 @@ private fun LearnContactsPage(
                     ListEmptyState(
                         title = "暂无常联系来源",
                         summary = "收到联系人或服务通知后，Eta 会在这里记录你常互动的来源。",
-                        icon = Icons.Rounded.Contacts,
+                        icon = MiuixIcons.Symbol.Contacts,
                     )
                 } else {
                     state.observedContacts.forEachIndexed { index, contact ->

@@ -23,9 +23,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Backspace
-import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -34,7 +31,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -54,6 +50,11 @@ import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
+import top.yukonga.miuix.kmp.icon.symbol.Clear
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.text.DateFormat
 import java.util.Calendar
@@ -99,7 +100,7 @@ internal fun callToneContainer(tone: CallTileTone): Color {
 
 @Composable
 internal fun CallIconTile(
-    icon: ImageVector,
+    icon: VariableSymbol,
     tone: CallTileTone = CallTileTone.Neutral,
     size: Dp = 36.dp,
     iconSize: Dp = 18.dp,
@@ -112,7 +113,7 @@ internal fun CallIconTile(
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            imageVector = icon,
+            painter = rememberSymbolPainter(icon),
             contentDescription = null,
             tint = callToneColor(tone),
             modifier = Modifier.size(iconSize),
@@ -209,7 +210,7 @@ internal fun CallExpandPill(
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            imageVector = Icons.Rounded.ChevronRight,
+            painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronForward),
             contentDescription = null,
             tint = if (expanded) colors.primary else colors.onSurfaceVariantSummary,
             modifier = Modifier
@@ -221,7 +222,7 @@ internal fun CallExpandPill(
 
 @Composable
 internal fun CallAccordionCard(
-    icon: ImageVector,
+    icon: VariableSymbol,
     title: String,
     expanded: Boolean,
     onToggle: () -> Unit,
@@ -258,7 +259,7 @@ internal fun CallAccordionCard(
                 modifier = Modifier.weight(1f),
             ) {
                 Icon(
-                    imageVector = icon,
+                    painter = rememberSymbolPainter(icon),
                     contentDescription = null,
                     tint = if (expanded) colors.primary else colors.onSurfaceVariantSummary,
                     modifier = Modifier.size(16.dp),
@@ -430,7 +431,7 @@ internal fun CallDialPad(
                                     onClick = onBackspace,
                                 ) {
                                     Icon(
-                                        imageVector = Icons.AutoMirrored.Rounded.Backspace,
+                                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Clear),
                                         contentDescription = "删除",
                                         tint = colors.onSurface,
                                         modifier = Modifier.size(18.dp),

@@ -1,6 +1,7 @@
 package io.github.mangi.eta.proactive
 
 import android.content.Context
+import io.github.mangi.eta.agent.model.AgentMessage
 import io.github.mangi.eta.agent.model.provider.ProviderClientFactory
 import io.github.mangi.eta.agent.model.provider.ProviderRequest
 import io.github.mangi.eta.agent.model.provider.ProviderRequestPurpose
@@ -103,9 +104,16 @@ object ProactiveLlmDistiller {
         if (notices.isEmpty()) return@withContext "今日暂无可归纳的通知记录。"
         val baseConfig = RuntimeConfigRepository.currentRuntimeConfig() ?: return@withContext fallbackDigest(notices)
         val lines = notices.take(25).joinToString("\n") { "- [${it.tier.label}] ${it.title}: ${it.body}" }
-        val config = baseConfig.copy(systemPrompt = "你是手机主动通知秘书。请用简洁清晰的 3-5 条中文要点归纳今日重要通知，忽略广告。")
-        val req = ProviderRequest(config, JSONArray().put(JSONObject().put("role", "user").put("content", "今日通知列表：\n$lines")), JSONArray(), "eta-proactive-digest", ProviderRequestPurpose.COMPACTION)
-        try { runInterruptible { ProviderClientFactory.getClient(config).complete(req, AgentRunController()) }.assistantMessage.optString("content").trim().ifBlank { fallbackDigest(notices) } }
+        val sysPrompt = "你是手机主动通知秘书。请用简洁清晰的 3-5 条中文要点归纳今日重要通知，忽略广告。"
+        val config = baseConfig.copy(systemPrompt = sysPrompt)
+        val req = ProviderRequest(
+            config = config,
+            messages = listOf(AgentMessage.system(sysPrompt), AgentMessage.userText("今日通知列表：\n$lines")),
+            tools = emptyList(),
+            sessionId = "eta-proactive-digest",
+            purpose = ProviderRequestPurpose.COMPACTION,
+        )
+        try { runInterruptible { ProviderClientFactory.getClient(config).complete(req, AgentRunController()) }.assistantMessage.textContent.trim().ifBlank { fallbackDigest(notices) } }
         catch (ce: CancellationException) { throw ce } catch (_: Throwable) { fallbackDigest(notices) }
     }
     private fun fallbackDigest(notices: List<TriagedNotice>): String =

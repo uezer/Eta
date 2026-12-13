@@ -44,8 +44,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -92,6 +90,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 enum class DeskNeedKind(val badgeLabel: String) {
@@ -862,7 +863,7 @@ private fun DeskOptionRow(
         )
         if (selected) {
             Icon(
-                imageVector = Icons.Rounded.Check,
+                painter = rememberSymbolPainter(MiuixIcons.Symbol.Ok),
                 contentDescription = null,
                 tint = palette.accent,
                 modifier = Modifier.size(16.dp),

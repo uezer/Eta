@@ -61,14 +61,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -112,6 +104,15 @@ import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Ai
+import top.yukonga.miuix.kmp.icon.symbol.ArrowDown
+import top.yukonga.miuix.kmp.icon.symbol.Back
+import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
+import top.yukonga.miuix.kmp.icon.symbol.Copy
+import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.icon.symbol.Send
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -395,7 +396,7 @@ fun PersonalAgentScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.KeyboardArrowDown,
+                        painter = rememberSymbolPainter(MiuixIcons.Symbol.ArrowDown),
                         contentDescription = null,
                         modifier = Modifier.size(16.dp),
                         tint = palette.accent,
@@ -511,7 +512,7 @@ private fun PersonalHeader(
                 .padding(top = 4.dp),
         ) {
             PersonalBarIconButton(
-                icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                icon = MiuixIcons.Symbol.Back,
                 contentDescription = "返回",
                 onClick = onBack,
                 palette = palette,
@@ -525,7 +526,7 @@ private fun PersonalHeader(
                     .padding(top = 4.dp),
             ) {
                 PersonalBarIconButton(
-                    icon = Icons.Rounded.AutoAwesome,
+                    icon = MiuixIcons.Symbol.Ai,
                     contentDescription = if (hasDemo) "清除演示" else "演示预览",
                     onClick = onToggleDemo,
                     palette = palette,
@@ -580,7 +581,12 @@ private fun PersonalHeader(
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(tone.icon, contentDescription = null, modifier = Modifier.size(14.dp), tint = tone.ink)
+                    Icon(
+                        painter = rememberSymbolPainter(tone.icon),
+                        contentDescription = null,
+                        modifier = Modifier.size(14.dp),
+                        tint = tone.ink,
+                    )
                     Text(
                         text = if (showAll) "${active.size} 个任务进行中" else head.detail.ifBlank { head.title },
                         style = PersonalType.Hint,
@@ -589,7 +595,12 @@ private fun PersonalHeader(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
                     )
-                    Icon(Icons.Rounded.ChevronRight, contentDescription = null, modifier = Modifier.size(12.dp), tint = tone.ink)
+                    Icon(
+                        painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronForward),
+                        contentDescription = null,
+                        modifier = Modifier.size(12.dp),
+                        tint = tone.ink,
+                    )
                 }
             }
         }
@@ -644,7 +655,7 @@ private fun PersonalReplyBubble(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = if (copied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
+                    painter = rememberSymbolPainter(if (copied) MiuixIcons.Symbol.Ok else MiuixIcons.Symbol.Copy),
                     contentDescription = if (copied) "已复制" else "复制",
                     modifier = Modifier.size(17.dp),
                     tint = if (copied) palette.ok else palette.ink2,
@@ -860,7 +871,7 @@ private fun PersonalComposer(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.ArrowUpward,
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Send),
                             contentDescription = "发送",
                             modifier = Modifier.size(20.dp),
                             tint = sendTint,

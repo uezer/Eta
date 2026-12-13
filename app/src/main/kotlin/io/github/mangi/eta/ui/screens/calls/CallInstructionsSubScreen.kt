@@ -16,11 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -52,6 +47,12 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.icon.symbol.Back
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Phone
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private const val MAX_SCRIPT_CHARS = 800
@@ -99,7 +100,10 @@ internal fun CallInstructionsSubScreen(
                 title = "来电范围与白名单指令",
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "返回")
+                        Icon(
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Back),
+                            contentDescription = "返回",
+                        )
                     }
                 },
             )
@@ -220,7 +224,7 @@ internal fun CallInstructionsSubScreen(
                                 modifier = Modifier.testTag("call-allowlist-add"),
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Add,
+                                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Add),
                                     contentDescription = null,
                                     modifier = Modifier.size(16.dp),
                                 )
@@ -258,7 +262,7 @@ internal fun CallInstructionsSubScreen(
                                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         ) {
                                             Icon(
-                                                imageVector = Icons.Rounded.Phone,
+                                                painter = rememberSymbolPainter(MiuixIcons.Symbol.Phone),
                                                 contentDescription = null,
                                                 tint = colors.primary,
                                                 modifier = Modifier.size(15.dp),
@@ -277,7 +281,7 @@ internal fun CallInstructionsSubScreen(
                                             modifier = Modifier.size(30.dp),
                                         ) {
                                             Icon(
-                                                imageVector = Icons.Rounded.Close,
+                                                painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
                                                 contentDescription = "移除 $num",
                                                 tint = colors.onSurfaceVariantSummary,
                                                 modifier = Modifier.size(16.dp),

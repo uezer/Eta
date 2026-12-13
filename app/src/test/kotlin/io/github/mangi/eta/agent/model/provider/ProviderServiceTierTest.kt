@@ -4,7 +4,6 @@ import io.github.mangi.eta.agent.model.provider.openai.ResponsesRequestBuilder
 import io.github.mangi.eta.data.model.ModelServiceTier
 import io.github.mangi.eta.data.model.ProviderSourceTypes
 import io.github.mangi.eta.data.model.ProviderTypes
-import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -30,13 +29,13 @@ class ProviderServiceTierTest {
             systemPrompt = "sys",
             serviceTier = ModelServiceTier.DEFAULT,
         )
-        val defaultReq = ResponsesRequestBuilder.build(base, JSONArray(), JSONArray())
+        val defaultReq = ResponsesRequestBuilder.build(base, emptyList(), emptyList())
         assertFalse(defaultReq.has("service_tier"))
 
         val fastReq = ResponsesRequestBuilder.build(
             base.copy(serviceTier = ModelServiceTier.FAST),
-            JSONArray(),
-            JSONArray(),
+            emptyList(),
+            emptyList(),
         )
         assertEquals("priority", fastReq.optString("service_tier"))
 

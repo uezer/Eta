@@ -18,13 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.History
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -62,6 +55,13 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.icon.symbol.Back
+import top.yukonga.miuix.kmp.icon.symbol.Copy
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.Waiting
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 
@@ -100,7 +100,10 @@ internal fun SavedChecklistsScreen(
                 scrollBehavior = scrollBehavior,
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.action_back))
+                        Icon(
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Back),
+                            contentDescription = stringResource(R.string.action_back),
+                        )
                     }
                 },
                 actions = {
@@ -108,7 +111,10 @@ internal fun SavedChecklistsScreen(
                         editing = null
                         showEditor = true
                     }) {
-                        Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.checklist_new))
+                        Icon(
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Add),
+                            contentDescription = stringResource(R.string.checklist_new),
+                        )
                     }
                 },
             )
@@ -191,13 +197,25 @@ internal fun SavedChecklistsScreen(
                                     )
                                 }
                                 IconButton(onClick = { copyChecklistBody(item) }) {
-                                    Icon(Icons.Rounded.ContentCopy, contentDescription = "复制正文", tint = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                                    Icon(
+                                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Copy),
+                                        contentDescription = "复制正文",
+                                        tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    )
                                 }
                                 IconButton(onClick = { historyTarget = item }) {
-                                    Icon(Icons.Rounded.History, contentDescription = "历史版本", tint = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                                    Icon(
+                                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Waiting),
+                                        contentDescription = "历史版本",
+                                        tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    )
                                 }
                                 IconButton(onClick = { deletingTarget = item }) {
-                                    Icon(Icons.Rounded.DeleteOutline, contentDescription = "删除清单", tint = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                                    Icon(
+                                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Delete),
+                                        contentDescription = "删除清单",
+                                        tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    )
                                 }
                             }
                             Text(

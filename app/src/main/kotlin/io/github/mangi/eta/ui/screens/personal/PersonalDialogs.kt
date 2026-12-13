@@ -38,15 +38,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.List
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Book
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -66,7 +57,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -92,12 +82,23 @@ import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Ai
+import top.yukonga.miuix.kmp.icon.symbol.Bookmark
+import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Copy
+import top.yukonga.miuix.kmp.icon.symbol.ListView
+import top.yukonga.miuix.kmp.icon.symbol.Pause
+import top.yukonga.miuix.kmp.icon.symbol.Play
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import java.io.File
 
-internal enum class PersonalProfileTab(val label: String, val icon: ImageVector) {
-    Tasks("任务", Icons.AutoMirrored.Rounded.List),
-    Memory("记忆", Icons.Rounded.Book),
-    Skills("技能", Icons.Rounded.AutoAwesome),
+internal enum class PersonalProfileTab(val label: String, val icon: VariableSymbol) {
+    Tasks("任务", MiuixIcons.Symbol.ListView),
+    Memory("记忆", MiuixIcons.Symbol.Bookmark),
+    Skills("技能", MiuixIcons.Symbol.Ai),
 }
 
 @Composable
@@ -186,7 +187,7 @@ internal fun PersonalProfileDialog(
                     }
                     Box(Modifier.align(Alignment.TopEnd)) {
                         PersonalBarIconButton(
-                            icon = Icons.Rounded.Close,
+                            icon = MiuixIcons.Symbol.Close1,
                             contentDescription = "关闭",
                             onClick = onDismiss,
                             palette = palette,
@@ -288,7 +289,12 @@ internal fun PersonalProfileTabs(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (showIcons) {
-                    Icon(tab.icon, contentDescription = null, modifier = Modifier.size(16.dp), tint = ink)
+                    Icon(
+                        painter = rememberSymbolPainter(tab.icon),
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = ink,
+                    )
                 }
                 Text(label, style = PersonalType.Label, color = ink, maxLines = 1)
             }
@@ -413,7 +419,7 @@ private fun PersonalMemoryTabContent(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.ContentCopy,
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Copy),
                             contentDescription = "复制记忆",
                             modifier = Modifier.size(15.dp),
                             tint = palette.ink3,
@@ -486,7 +492,12 @@ internal fun PersonalTaskIcon(
             .background(tone.fill, PersonalShapes.Chip),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(tone.icon, contentDescription = contentDescription, modifier = Modifier.size(19.dp), tint = tone.ink)
+        Icon(
+            painter = rememberSymbolPainter(tone.icon),
+            contentDescription = contentDescription,
+            modifier = Modifier.size(19.dp),
+            tint = tone.ink,
+        )
     }
 }
 
@@ -537,7 +548,7 @@ internal fun PersonalTaskCard(
             }
         }
         Icon(
-            imageVector = Icons.Rounded.ChevronRight,
+            painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronForward),
             contentDescription = null,
             modifier = Modifier.size(PersonalSize.SmallIcon),
             tint = palette.ink3,
@@ -795,7 +806,7 @@ internal fun PersonalReplayDialog(
             ) {
                 Text("手机画面", style = PersonalType.Title, color = palette.ink)
                 PersonalBarIconButton(
-                    icon = Icons.Rounded.Close,
+                    icon = MiuixIcons.Symbol.Close1,
                     contentDescription = "关闭",
                     onClick = onDismiss,
                     palette = palette,
@@ -865,7 +876,9 @@ internal fun PersonalReplayDialog(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
-                            imageVector = if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            painter = rememberSymbolPainter(
+                                if (playing) MiuixIcons.Symbol.Pause else MiuixIcons.Symbol.Play,
+                            ),
                             contentDescription = if (playing) "暂停" else "播放",
                             modifier = Modifier.size(18.dp),
                             tint = if (duration > 0L) palette.accent else palette.ink3,

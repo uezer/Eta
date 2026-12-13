@@ -33,18 +33,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Send
-import androidx.compose.material.icons.automirrored.rounded.VolumeOff
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.Apps
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.DragHandle
-import androidx.compose.material.icons.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -88,6 +76,20 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Forward
+import top.yukonga.miuix.kmp.icon.symbol.GridView
+import top.yukonga.miuix.kmp.icon.symbol.Hide
+import top.yukonga.miuix.kmp.icon.symbol.ListView
+import top.yukonga.miuix.kmp.icon.symbol.Pause
+import top.yukonga.miuix.kmp.icon.symbol.Play
+import top.yukonga.miuix.kmp.icon.symbol.Prohibit
+import top.yukonga.miuix.kmp.icon.symbol.Send
+import top.yukonga.miuix.kmp.icon.symbol.VolumeOff
+import top.yukonga.miuix.kmp.icon.symbol.VolumeUp
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 private const val CARD_IN_MS = 240
@@ -309,7 +311,7 @@ private fun TaskDetailCard(
             horizontalArrangement = Arrangement.spacedBy(7.dp),
         ) {
             Icon(
-                imageVector = Icons.Rounded.DragHandle,
+                painter = rememberSymbolPainter(MiuixIcons.Symbol.ListView),
                 contentDescription = null,
                 tint = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.7f),
                 modifier = Modifier.size(16.dp),
@@ -342,17 +344,17 @@ private fun TaskDetailCard(
             }
             Spacer(modifier = Modifier.weight(1f))
             SmallHeaderIcon(
-                icon = Icons.Rounded.Apps,
+                icon = MiuixIcons.Symbol.GridView,
                 contentDescription = stringResource(R.string.floating_task_card_shortcuts),
                 onClick = onOpenArcMenu,
             )
             SmallHeaderIcon(
-                icon = Icons.Rounded.OpenInNew,
+                icon = MiuixIcons.Symbol.Forward,
                 contentDescription = stringResource(R.string.floating_task_card_open_all),
                 onClick = onOpenConversation,
             )
             SmallHeaderIcon(
-                icon = Icons.Rounded.Close,
+                icon = MiuixIcons.Symbol.Close1,
                 contentDescription = stringResource(R.string.floating_task_card_collapse),
                 onClick = onCollapse,
             )
@@ -478,11 +480,13 @@ private fun TaskDetailCard(
                                     horizontalArrangement = Arrangement.spacedBy(3.dp),
                                 ) {
                                     Icon(
-                                        imageVector = if (isTargetAppMuted) {
-                                            Icons.AutoMirrored.Rounded.VolumeOff
-                                        } else {
-                                            Icons.AutoMirrored.Rounded.VolumeUp
-                                        },
+                                        painter = rememberSymbolPainter(
+                                            if (isTargetAppMuted) {
+                                                MiuixIcons.Symbol.VolumeOff
+                                            } else {
+                                                MiuixIcons.Symbol.VolumeUp
+                                            },
+                                        ),
                                         contentDescription = null,
                                         tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                         modifier = Modifier.size(12.dp),
@@ -583,7 +587,7 @@ private fun TaskDetailCard(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.Send,
+                                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Send),
                                     contentDescription = stringResource(R.string.floating_task_card_send),
                                     tint = MiuixTheme.colorScheme.onPrimary,
                                     modifier = Modifier.size(14.dp),
@@ -630,7 +634,9 @@ private fun TaskDetailCard(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = if (isPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
+                    painter = rememberSymbolPainter(
+                        if (isPaused) MiuixIcons.Symbol.Play else MiuixIcons.Symbol.Pause,
+                    ),
                     contentDescription = stringResource(
                         if (isPaused) {
                             R.string.floating_task_card_resume
@@ -657,7 +663,7 @@ private fun TaskDetailCard(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Stop,
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Prohibit),
                     contentDescription = stringResource(R.string.floating_task_card_stop),
                     tint = Color(0xFFDC2626),
                     modifier = Modifier.size(18.dp),
@@ -680,7 +686,7 @@ private fun TaskDetailCard(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.VisibilityOff,
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Hide),
                     contentDescription = null,
                     tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     modifier = Modifier.size(13.dp),
@@ -734,7 +740,7 @@ private fun ZoomedPreviewCard(
 
 @Composable
 private fun SmallHeaderIcon(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: VariableSymbol,
     contentDescription: String,
     onClick: () -> Unit,
 ) {
@@ -747,7 +753,7 @@ private fun SmallHeaderIcon(
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            imageVector = icon,
+            painter = rememberSymbolPainter(icon),
             contentDescription = contentDescription,
             tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             modifier = Modifier.size(16.dp),

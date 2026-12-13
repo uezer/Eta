@@ -21,15 +21,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.BugReport
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.EditNote
-import androidx.compose.material.icons.rounded.School
-import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -70,6 +61,16 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Back
+import top.yukonga.miuix.kmp.icon.symbol.BookCourseSchedule
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.Edit
+import top.yukonga.miuix.kmp.icon.symbol.Error2
+import top.yukonga.miuix.kmp.icon.symbol.Maintenance
+import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.icon.symbol.Security2
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 
@@ -123,7 +124,7 @@ internal fun TeachScreen(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Back),
                             contentDescription = stringResource(R.string.action_back),
                         )
                     }
@@ -132,7 +133,7 @@ internal fun TeachScreen(
                     if (BuildConfig.DEBUG) {
                         IconButton(onClick = { showDebugDialog = true }) {
                             Icon(
-                                imageVector = Icons.Rounded.BugReport,
+                                painter = rememberSymbolPainter(MiuixIcons.Symbol.Maintenance),
                                 contentDescription = stringResource(R.string.teach_debug_preview_title),
                             )
                         }
@@ -251,7 +252,7 @@ private fun AccessibilityReadinessCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.WarningAmber,
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Error2),
                     contentDescription = null,
                     tint = Color(0xFFE65100),
                     modifier = Modifier.size(20.dp),
@@ -312,7 +313,7 @@ private fun TeachIntroContent(
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.School,
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.BookCourseSchedule),
                     contentDescription = null,
                     tint = MiuixTheme.colorScheme.primary,
                     modifier = Modifier.size(36.dp),
@@ -415,7 +416,7 @@ private fun TeachIntroContent(
                 verticalAlignment = Alignment.Top,
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Shield,
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Security2),
                     contentDescription = null,
                     tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     modifier = Modifier
@@ -584,14 +585,14 @@ private fun TeachRecordingContent(
                     }
                     IconButton(onClick = { annotatingStep = step }) {
                         Icon(
-                            imageVector = Icons.Rounded.EditNote,
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Edit),
                             contentDescription = "编辑步骤备注",
                             tint = MiuixTheme.colorScheme.primary,
                         )
                     }
                     IconButton(onClick = { TeachSessionManager.removeStep(step.id) }) {
                         Icon(
-                            imageVector = Icons.Rounded.DeleteOutline,
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Delete),
                             contentDescription = "移除步骤",
                             tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                         )
@@ -725,7 +726,7 @@ private fun TeachSavedContent(
         verticalArrangement = Arrangement.Center,
     ) {
         Icon(
-            imageVector = Icons.Rounded.CheckCircle,
+            painter = rememberSymbolPainter(MiuixIcons.Symbol.Ok),
             contentDescription = null,
             tint = MiuixTheme.colorScheme.primary,
             modifier = Modifier.size(48.dp),

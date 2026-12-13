@@ -21,14 +21,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Call
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.PhoneInTalk
-import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -37,7 +29,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -58,7 +49,16 @@ import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Back
+import top.yukonga.miuix.kmp.icon.symbol.Mic
+import top.yukonga.miuix.kmp.icon.symbol.Notifications
+import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.icon.symbol.Phone
+import top.yukonga.miuix.kmp.icon.symbol.Security2
 import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 internal val REQUIRED_PHONE_PERMISSIONS: Array<String> = arrayOf(
@@ -70,37 +70,37 @@ internal val REQUIRED_PHONE_PERMISSIONS: Array<String> = arrayOf(
 internal enum class CallSetupStep(
     val title: String,
     val subtitle: String,
-    val icon: ImageVector,
+    val icon: VariableSymbol,
     val actionLabel: String,
 ) {
     PHONE(
         title = "电话与自动接听权限",
         subtitle = "授予拨打电话、读取通话状态与接听权限，支持 AI 外呼与来电处理",
-        icon = Icons.Rounded.PhoneInTalk,
+        icon = MiuixIcons.Symbol.Phone,
         actionLabel = "去授权",
     ),
     DIALER(
         title = "默认电话与接管",
         subtitle = "授予 Eta 默认拨号器角色，来电时可接管响铃、自动接听与通话控制",
-        icon = Icons.Rounded.Call,
+        icon = MiuixIcons.Symbol.Phone,
         actionLabel = "去设置",
     ),
     AUDIO(
         title = "麦克风与通话音频",
         subtitle = "允许麦克风录音权限，用于实时语音听写与 AI 对话",
-        icon = Icons.Rounded.Mic,
+        icon = MiuixIcons.Symbol.Mic,
         actionLabel = "去授权",
     ),
     NOTIFICATIONS(
         title = "来电与代接通知",
         subtitle = "允许推送通知，以便展示来电倒计时、通话状态与跟进提醒",
-        icon = Icons.Rounded.Notifications,
+        icon = MiuixIcons.Symbol.Notifications,
         actionLabel = "去开启",
     ),
     STANDBY(
         title = "后台待命与省电策略",
         subtitle = "设为无限制耗电，避免熄屏或后台待命时系统中断自动接听",
-        icon = Icons.Rounded.Shield,
+        icon = MiuixIcons.Symbol.Security2,
         actionLabel = "去设置",
     ),
 }
@@ -411,7 +411,7 @@ internal fun CallReadyCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             CallIconTile(
-                icon = if (done) Icons.Rounded.CheckCircle else Icons.Rounded.Shield,
+                icon = if (done) MiuixIcons.Symbol.Ok else MiuixIcons.Symbol.Security2,
                 tone = if (done) CallTileTone.Ok else CallTileTone.Warn,
             )
             Column(
@@ -468,7 +468,10 @@ internal fun CallChecklistSubScreen(
                 title = "通话就绪检查清单",
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "返回")
+                        Icon(
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Back),
+                            contentDescription = "返回",
+                        )
                     }
                 },
             )

@@ -30,11 +30,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -87,9 +82,15 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Ai
+import top.yukonga.miuix.kmp.icon.symbol.CollapseList
+import top.yukonga.miuix.kmp.icon.symbol.ExpandList
+import top.yukonga.miuix.kmp.icon.symbol.Notifications
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.squircle.squircleSurface
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.util.Date
 
@@ -220,7 +221,7 @@ fun ProactiveScreen(onBack: () -> Unit) {
         actions = {
             if (BuildConfig.DEBUG) {
                 TopBarActionButton(
-                    icon = Icons.Rounded.AutoAwesome,
+                    icon = MiuixIcons.Symbol.Ai,
                     contentDescription = "注入演示通知",
                     onClick = { store.seedDemoNotices() },
                 )
@@ -491,9 +492,12 @@ fun ProactiveScreen(onBack: () -> Unit) {
                     summary = if (addingBlockedApps) "按应用名或包名搜索并一键屏蔽" else "默认读取除 Eta 外的所有非常驻通知",
                     endActions = {
                         Icon(
-                            imageVector = if (addingBlockedApps) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                            painter = rememberSymbolPainter(
+                                if (addingBlockedApps) MiuixIcons.Symbol.CollapseList else MiuixIcons.Symbol.ExpandList,
+                            ),
                             contentDescription = null,
                             tint = colors.onSurfaceVariantSummary,
+                            modifier = Modifier.size(18.dp),
                         )
                     },
                     onClick = { addingBlockedApps = !addingBlockedApps },
@@ -643,7 +647,7 @@ fun ProactiveScreen(onBack: () -> Unit) {
                         } else {
                             "切换上方筛选标签可查看其他级别的通知记录。"
                         },
-                        icon = Icons.Rounded.NotificationsOff,
+                        icon = MiuixIcons.Symbol.Notifications,
                     )
                 }
             }
@@ -678,9 +682,12 @@ fun ProactiveScreen(onBack: () -> Unit) {
                     summary = if (diagOpen) "点击收起运行态与计数详情" else "监听状态、锁屏门控与分流计数",
                     endActions = {
                         Icon(
-                            imageVector = if (diagOpen) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                            painter = rememberSymbolPainter(
+                                if (diagOpen) MiuixIcons.Symbol.CollapseList else MiuixIcons.Symbol.ExpandList,
+                            ),
                             contentDescription = null,
                             tint = colors.onSurfaceVariantSummary,
+                            modifier = Modifier.size(18.dp),
                         )
                     },
                     onClick = {

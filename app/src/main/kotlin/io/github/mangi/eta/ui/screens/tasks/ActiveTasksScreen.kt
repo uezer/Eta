@@ -11,11 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.PictureInPictureAlt
-import androidx.compose.material.icons.rounded.StopCircle
-import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -50,6 +45,12 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Forward
+import top.yukonga.miuix.kmp.icon.symbol.ListView
+import top.yukonga.miuix.kmp.icon.symbol.Prohibit
+import top.yukonga.miuix.kmp.icon.symbol.SmallWindow
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -108,7 +109,7 @@ internal fun ActiveTasksScreen(
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.ViewAgenda,
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.ListView),
                             contentDescription = null,
                             tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             modifier = Modifier.size(36.dp),
@@ -223,7 +224,7 @@ private fun ActiveRunCard(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.PictureInPictureAlt,
+                                painter = rememberSymbolPainter(MiuixIcons.Symbol.SmallWindow),
                                 contentDescription = null,
                                 tint = MiuixTheme.colorScheme.onSecondaryContainer,
                                 modifier = Modifier.size(12.dp),
@@ -281,7 +282,7 @@ private fun ActiveRunCard(
                     modifier = Modifier.weight(1f),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.OpenInNew,
+                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Forward),
                         contentDescription = null,
                         modifier = Modifier.size(16.dp),
                     )
@@ -293,7 +294,7 @@ private fun ActiveRunCard(
                     modifier = Modifier.weight(1f),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.StopCircle,
+                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Prohibit),
                         contentDescription = null,
                         modifier = Modifier.size(16.dp),
                     )

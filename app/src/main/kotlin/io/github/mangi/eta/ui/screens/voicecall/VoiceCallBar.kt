@@ -24,9 +24,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Call
-import androidx.compose.material.icons.rounded.CallEnd
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -49,6 +46,10 @@ import io.github.mangi.eta.voicecall.VoiceCallSessionHolder
 import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Phone
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -93,7 +94,7 @@ fun VoiceCallMiniBar(
             LivePulseDot(reduceMotion = reduceMotion)
             Spacer(Modifier.width(7.dp))
             Icon(
-                imageVector = Icons.Rounded.Call,
+                painter = rememberSymbolPainter(MiuixIcons.Symbol.Phone),
                 contentDescription = null,
                 tint = Color.White,
                 modifier = Modifier.size(15.dp),
@@ -140,7 +141,7 @@ fun VoiceCallMiniBar(
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                imageVector = Icons.Rounded.CallEnd,
+                painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
                 contentDescription = "挂断",
                 tint = Color.White,
                 modifier = Modifier.size(14.dp),

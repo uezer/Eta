@@ -1,6 +1,7 @@
 package io.github.mangi.eta.miniapp
 
 import android.content.Context
+import io.github.mangi.eta.agent.model.AgentMessage
 import io.github.mangi.eta.agent.model.provider.ProviderClientFactory
 import io.github.mangi.eta.agent.model.provider.ProviderRequest
 import io.github.mangi.eta.agent.model.provider.ProviderRequestPurpose
@@ -100,10 +101,17 @@ object MiniAppWebpageFetcher {
 object MiniAppLlmGenerator {
     suspend fun generateHtml(name: String, prompt: String): String = withContext(Dispatchers.IO) {
         val baseConfig = RuntimeConfigRepository.currentRuntimeConfig() ?: return@withContext fallbackHtml(name, prompt)
-        val config = baseConfig.copy(systemPrompt = "你是移动端单文件 HTML 小应用生成器。只输出完整可运行的单文件 HTML，不要 Markdown 代码块。")
-        val req = ProviderRequest(config, JSONArray().put(JSONObject().put("role", "user").put("content", "应用名：$name\n需求：$prompt")), JSONArray(), "eta-miniapp-gen", ProviderRequestPurpose.CHAT)
+        val sysPrompt = "你是移动端单文件 HTML 小应用生成器。只输出完整可运行的单文件 HTML，不要 Markdown 代码块。"
+        val config = baseConfig.copy(systemPrompt = sysPrompt)
+        val req = ProviderRequest(
+            config = config,
+            messages = listOf(AgentMessage.system(sysPrompt), AgentMessage.userText("应用名：$name\n需求：$prompt")),
+            tools = emptyList(),
+            sessionId = "eta-miniapp-gen",
+            purpose = ProviderRequestPurpose.CHAT,
+        )
         try {
-            val raw = runInterruptible { ProviderClientFactory.getClient(config).complete(req, AgentRunController()) }.assistantMessage.optString("content").trim().removePrefix("```html").removePrefix("```").removeSuffix("```").trim()
+            val raw = runInterruptible { ProviderClientFactory.getClient(config).complete(req, AgentRunController()) }.assistantMessage.textContent.trim().removePrefix("```html").removePrefix("```").removeSuffix("```").trim()
             if (raw.contains("<html", ignoreCase = true) || raw.contains("<body", ignoreCase = true)) raw else fallbackHtml(name, prompt)
         } catch (ce: CancellationException) { throw ce } catch (_: Throwable) { fallbackHtml(name, prompt) }
     }

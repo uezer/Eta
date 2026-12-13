@@ -16,12 +16,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.PhonelinkLock
-import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material.icons.rounded.VisibilityOff
-import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -58,6 +52,13 @@ import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Hide
+import top.yukonga.miuix.kmp.icon.symbol.Lock
+import top.yukonga.miuix.kmp.icon.symbol.MyDevice
+import top.yukonga.miuix.kmp.icon.symbol.Security2
+import top.yukonga.miuix.kmp.icon.symbol.Show
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -132,9 +133,9 @@ internal fun RemoteDeviceGuardSection(
                     background = colors.primary.copy(alpha = 0.12f),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.WbSunny,
+                        painter = rememberSymbolPainter(MiuixIcons.Symbol.MyDevice),
                         contentDescription = null,
-                            modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(18.dp),
                     )
                 }
             },
@@ -176,9 +177,11 @@ internal fun RemoteDeviceGuardSection(
                     background = pinToneColor.copy(alpha = 0.14f),
                 ) {
                     Icon(
-                        imageVector = if (ui.isLockedOut) Icons.Rounded.Lock else Icons.Rounded.PhonelinkLock,
+                        painter = rememberSymbolPainter(
+                            if (ui.isLockedOut) MiuixIcons.Symbol.Lock else MiuixIcons.Symbol.Security2,
+                        ),
                         contentDescription = null,
-                            modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(18.dp),
                     )
                 }
             },
@@ -314,7 +317,9 @@ internal fun RemoteDeviceGuardDialogs(
                 trailingIcon = {
                     IconButton(onClick = { showPinPlain = !showPinPlain }) {
                         Icon(
-                            imageVector = if (showPinPlain) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
+                            painter = rememberSymbolPainter(
+                                if (showPinPlain) MiuixIcons.Symbol.Show else MiuixIcons.Symbol.Hide,
+                            ),
                             contentDescription = if (showPinPlain) "隐藏" else "显示",
                         )
                     }

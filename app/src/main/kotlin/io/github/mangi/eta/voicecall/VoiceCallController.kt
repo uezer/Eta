@@ -14,6 +14,7 @@ import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import androidx.core.content.ContextCompat
+import io.github.mangi.eta.agent.model.AgentMessage
 import io.github.mangi.eta.agent.model.provider.ProviderClientFactory
 import io.github.mangi.eta.agent.model.provider.ProviderRequest
 import io.github.mangi.eta.agent.model.provider.ProviderRequestPurpose
@@ -60,12 +61,22 @@ internal object EtaVoiceCallLlmResponder : VoiceCallLlmResponder {
     override suspend fun reply(history: List<Pair<String, String>>): Result<String> = withContext(Dispatchers.IO) {
         val baseConfig = RuntimeConfigRepository.currentRuntimeConfig()
             ?: return@withContext Result.failure(IllegalStateException("尚未配置主模型，请先在模型设置中配置 API"))
-        val config = baseConfig.copy(systemPrompt = "你是 Eta 实时语音助手。请用自然、口语化、简短的中文回复用户（每次 1-3 句话），不要输出 Markdown 符号或代码块，便于语音直接朗读。")
-        val messages = JSONArray().apply { history.takeLast(12).forEach { (r, c) -> put(JSONObject().put("role", r).put("content", c)) } }
-        val request = ProviderRequest(config, messages, JSONArray(), "eta-voice-call", ProviderRequestPurpose.CHAT)
+        val sysPrompt = "你是 Eta 实时语音助手。请用自然、口语化、简短的中文回复用户（每次 1-3 句话），不要输出 Markdown 符号或代码块，便于语音直接朗读。"
+        val config = baseConfig.copy(systemPrompt = sysPrompt)
+        val messages = buildList<AgentMessage> {
+            add(AgentMessage.system(sysPrompt))
+            history.takeLast(12).forEach { (r, c) ->
+                when (r) {
+                    "assistant" -> add(AgentMessage.assistant(content = c))
+                    "system" -> add(AgentMessage.system(c))
+                    else -> add(AgentMessage.userText(c))
+                }
+            }
+        }
+        val request = ProviderRequest(config, messages, emptyList(), "eta-voice-call", ProviderRequestPurpose.CHAT)
         try {
             val response = runInterruptible { ProviderClientFactory.getClient(config).complete(request, AgentRunController()) }
-            val text = response.assistantMessage.optString("content").trim()
+            val text = response.assistantMessage.textContent.trim()
             if (text.isBlank()) Result.failure(IllegalStateException("模型返回空回复")) else Result.success(text)
         } catch (ce: CancellationException) { throw ce } catch (e: Throwable) { Result.failure(e) }
     }
