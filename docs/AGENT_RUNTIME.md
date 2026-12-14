@@ -164,6 +164,15 @@ Eta 直接作为 MCP 客户端连接远程 Streamable HTTP 服务器，不把协
 
 MCP 地址由用户直接配置，HTTP、HTTPS、局域网与本机地址使用同一条连接链路，并沿用共享 OkHttp 客户端的默认重定向和超时行为；HTTP 会明文传输 Token、工具参数和结果。Bearer Token 通过 Android Keystore 加密后保存在本机。MCP 原始参数与结果只在当前回合使用，持久 transcript、运行 checkpoint 和归档只保留脱敏记录；文本、结构化结果、图片、分页次数和单次 run 工具数仍有独立预算，不支持或超出预算的结果会携带明确标记。取消 run 会立即封闭新调用并关闭在途 HTTP 请求，legacy session 的释放只做异步 best-effort，不阻塞取消线程。
 
+### 本地 MCP 服务与出站中继
+
+`EtaMcpServerHost` 提供进程内 Streamable HTTP MCP 服务端（默认 `127.0.0.1:8790/mcp`，可选局域网监听），由独立前台服务 `McpServerForegroundService` 持有常驻通知与停止入口；兼容 `2026-07-28` 无状态协议与 `2025-03-26 ~ 2025-11-25` 会话协议，按风险分级裁剪对外工具，并在手机端对敏感分级强制弹窗确认（`McpServerConfirmation`）。
+
+当手机没有稳定 IP（如切换 Wi-Fi / 4G / 5G）时，可在「本地 MCP 服务」设置页开启「出站中继」，配置中继地址（`McpRelayEndpoint`，支持 `wss://.../tunnel` 或 `https://...` 自动归一化）与独立中继密钥（经 `McpSecretStore` 以 Android Keystore 加密存储）。`McpRelayClient` 基于 `OkHttp` 主动建立出站 WebSocket 长连接（25 秒 Ping 保活、指数退避重连、401/403 鉴权失败停止重试、网络切换时经 `ConnectivityManager` 回调立即重连），在独立工作线程池将中继封装的 HTTP 请求交由同一 `McpServerDispatcher` 处理：
+
+- **双层鉴权**：中继密钥仅用于建立隧道，客户端发来的 `Authorization`、`Origin` 与 `Mcp-*` 头部原样透传给手机端 `McpServerAccess` 校验；仅将来源地址与 `Host` 归一为回环，无需开启局域网监听即可安全对外提供服务。
+- **状态与通知联动**：中继连接成功后，设置页连接地址、Claude Code 命令与 JSON 配置及前台服务通知均优先展示公网中继 MCP 地址。
+
 ## 长期记忆
 
 默认助手的现实长期记忆保存在 App 私有目录的 `MEMORY.md` 中。文件使用 UTF-8，安全上限为 1 MiB；仓库在进程内锁中应用变更，并通过 `AtomicFile` 覆盖完整文件。模型写入携带当前内容的 SHA-256 revision，revision 不一致时返回 `MEMORY_CONFLICT`，不会覆盖并发更新。角色剧情使用独立文件，并复用容量、原子写入和冲突检查规则。
@@ -418,6 +427,9 @@ App 恢复时以 `checkpoint + outbox + active session` 统一对账，不再用
 - `AgentToolCatalogTest`
 - `McpProtocolValidationTest`
 - `McpRunContextTest`
+- `McpServerDispatcherTest`
+- `McpServerForegroundServiceTest`
+- `McpRelayClientTest`
 - `AgentMemoryStoreTest`
 - `AgentMemoryContextBuilderTest`
 - `EtaDatabaseMigrationTest`

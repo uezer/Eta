@@ -110,9 +110,13 @@ internal class McpServerForegroundService : Service() {
 
         internal fun buildNotification(context: Context, status: EtaMcpServerHost.Status): Notification {
             val port = status.port ?: McpServerHostSettingsRepository.settings.value.port
-            val endpointUrl = status.lanAddresses.firstOrNull()
-                ?.let { "http://$it:$port/mcp" }
-                ?: "http://127.0.0.1:$port/mcp"
+            val endpointUrl = when {
+                status.relayPublicUrl != null && status.relayState == McpRelayClient.State.CONNECTED ->
+                    status.relayPublicUrl
+                else -> status.lanAddresses.firstOrNull()
+                    ?.let { "http://$it:$port/mcp" }
+                    ?: "http://127.0.0.1:$port/mcp"
+            }
             val openIntent = Intent(context, MainActivity::class.java)
                 .setAction(MainActivity.ACTION_OPEN_MCP_SERVER_HOST)
                 .addFlags(

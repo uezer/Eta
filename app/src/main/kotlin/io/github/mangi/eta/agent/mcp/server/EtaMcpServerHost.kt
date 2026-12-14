@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.net.ConnectivityManager
+import android.net.Network
 import android.net.NetworkCapabilities
 import io.github.mangi.eta.BuildConfig
 import io.github.mangi.eta.R
@@ -20,6 +21,7 @@ import java.net.NetworkInterface
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -34,6 +36,8 @@ internal object EtaMcpServerHost {
         val port: Int? = null,
         val lanAddresses: List<String> = emptyList(),
         val error: StatusError? = null,
+        val relayState: McpRelayClient.State = McpRelayClient.State.DISABLED,
+        val relayPublicUrl: String? = null,
     )
 
     enum class StatusError { FOREGROUND_REJECTED, BIND_FAILED }
@@ -53,6 +57,11 @@ internal object EtaMcpServerHost {
         val idleChecker: ScheduledExecutorService,
         val lanEnabled: Boolean,
         val port: Int,
+        val relayEnabled: Boolean,
+        val relayUrl: String,
+        val relaySecret: String?,
+        var relayClient: McpRelayClient? = null,
+        var networkCallback: ConnectivityManager.NetworkCallback? = null,
     )
 
     private val mutableStatus = MutableStateFlow(Status())
@@ -73,13 +82,20 @@ internal object EtaMcpServerHost {
             stopLocked(appContext)
             return
         }
-        if (current != null && current.lanEnabled == settings.lanEnabled && current.port == settings.port) {
+        val relaySecret = if (settings.relayEnabled) McpServerHostSettingsRepository.relaySecret(appContext) else null
+        if (current != null &&
+            current.lanEnabled == settings.lanEnabled &&
+            current.port == settings.port &&
+            current.relayEnabled == settings.relayEnabled &&
+            current.relayUrl == settings.relayUrl &&
+            current.relaySecret == relaySecret
+        ) {
             mutableStatus.value = mutableStatus.value.copy(lanAddresses = if (settings.lanEnabled) lanAddresses(appContext) else emptyList())
             McpServerForegroundService.refresh()
             return
         }
         stopLocked(appContext)
-        startLocked(appContext, settings)
+        startLocked(appContext, settings, relaySecret)
     }
 
     fun disable(context: Context) {
@@ -93,7 +109,7 @@ internal object EtaMcpServerHost {
         return McpServerHostSettingsRepository.regenerateToken(context)
     }
 
-    private fun startLocked(context: Context, settings: McpServerHostSettings) {
+    private fun startLocked(context: Context, settings: McpServerHostSettings, relaySecret: String?) {
         McpServerHostSettingsRepository.token(context)
         val session = McpExternalSession(
             context = context,
@@ -138,14 +154,27 @@ internal object EtaMcpServerHost {
             { session.releaseGuiIfIdle(GUI_IDLE_RELEASE_MS) },
             IDLE_CHECK_SECONDS, IDLE_CHECK_SECONDS, TimeUnit.SECONDS,
         )
-        running = Running(server, session, idleChecker, settings.lanEnabled, server.port)
+        val relayEndpoint = if (settings.relayEnabled) McpRelayEndpoint.parse(settings.relayUrl) else null
+        val relayConfigured = relayEndpoint != null && !relaySecret.isNullOrBlank()
+        val owner = Running(
+            server = server,
+            session = session,
+            idleChecker = idleChecker,
+            lanEnabled = settings.lanEnabled,
+            port = server.port,
+            relayEnabled = settings.relayEnabled,
+            relayUrl = settings.relayUrl,
+            relaySecret = relaySecret,
+        )
+        running = owner
         mutableStatus.value = Status(
             running = true,
             port = server.port,
             lanAddresses = if (settings.lanEnabled) lanAddresses(context) else emptyList(),
+            relayState = if (relayConfigured) McpRelayClient.State.CONNECTING else McpRelayClient.State.DISABLED,
+            relayPublicUrl = relayEndpoint?.takeIf { relayConfigured }?.publicMcpUrl,
         )
         if (settings.lanEnabled) {
-            val owner = running
             // 开机后 Wi-Fi 常晚于服务就绪，热点开关也没有网络回调：随空闲检查轮询，地址变化时刷新状态与通知
             idleChecker.scheduleWithFixedDelay(
                 { refreshLanAddresses(context, owner) },
@@ -156,6 +185,17 @@ internal object EtaMcpServerHost {
             stopLocked(context, refreshService = false)
             mutableStatus.value = Status(error = StatusError.FOREGROUND_REJECTED)
             return
+        }
+        if (relayEndpoint != null && !relaySecret.isNullOrBlank()) {
+            val relayClient = McpRelayClient(
+                endpoint = relayEndpoint,
+                secret = relaySecret,
+                handler = dispatcher::handle,
+                onStateChange = { state -> onRelayStateChanged(owner, state) },
+            )
+            owner.relayClient = relayClient
+            relayClient.start()
+            owner.networkCallback = registerRelayNetworkCallback(context, owner, relayClient)
         }
         McpServerForegroundService.refresh()
         if (server.port != settings.port) {
@@ -184,6 +224,13 @@ internal object EtaMcpServerHost {
             return
         }
         running = null
+        current.networkCallback?.let { callback ->
+            try {
+                context.getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(callback)
+            } catch (_: RuntimeException) {
+            }
+        }
+        current.relayClient?.close()
         current.idleChecker.shutdownNow()
         current.server.close()
         McpServerConfirmation.reset()
@@ -192,6 +239,34 @@ internal object EtaMcpServerHost {
         mutableStatus.value = Status()
         if (refreshService) McpServerForegroundService.refresh()
     }
+
+    @Synchronized
+    private fun onRelayStateChanged(owner: Running, state: McpRelayClient.State) {
+        if (running !== owner) return
+        if (mutableStatus.value.relayState == state) return
+        mutableStatus.value = mutableStatus.value.copy(relayState = state)
+        McpServerForegroundService.refresh()
+    }
+
+    private fun registerRelayNetworkCallback(
+        context: Context,
+        owner: Running,
+        relayClient: McpRelayClient,
+    ): ConnectivityManager.NetworkCallback? = runCatching {
+        val connectivity = context.getSystemService(ConnectivityManager::class.java) ?: return null
+        val sawInitial = AtomicBoolean(false)
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                if (running !== owner) return
+                // 注册回调时会立刻触发一次当前默认网络；只在后续真正切换网络（如 Wi-Fi ↔ 5G）时主动重连
+                if (!sawInitial.compareAndSet(false, true)) {
+                    relayClient.reconnectNow()
+                }
+            }
+        }
+        connectivity.registerDefaultNetworkCallback(callback)
+        callback
+    }.getOrNull()
 
     @Synchronized
     private fun refreshLanAddresses(context: Context, owner: Running?) {

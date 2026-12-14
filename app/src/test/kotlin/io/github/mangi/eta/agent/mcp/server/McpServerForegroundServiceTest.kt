@@ -61,6 +61,21 @@ class McpServerForegroundServiceTest {
             "http://127.0.0.1:8790/mcp",
             localOnlyNotification.extras.getCharSequence(Notification.EXTRA_TEXT).toString(),
         )
+
+        val relayConnectedNotification = McpServerForegroundService.buildNotification(
+            context,
+            EtaMcpServerHost.Status(
+                running = true,
+                port = 8790,
+                lanAddresses = listOf("192.168.1.8"),
+                relayState = McpRelayClient.State.CONNECTED,
+                relayPublicUrl = "https://eta.itsezer.com:18443/mcp",
+            ),
+        )
+        assertEquals(
+            "https://eta.itsezer.com:18443/mcp",
+            relayConnectedNotification.extras.getCharSequence(Notification.EXTRA_TEXT).toString(),
+        )
     }
 
     @Test

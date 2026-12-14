@@ -13,6 +13,8 @@ internal data class McpServerHostSettings(
     val enabled: Boolean = false,
     val lanEnabled: Boolean = false,
     val port: Int = DEFAULT_PORT,
+    val relayEnabled: Boolean = false,
+    val relayUrl: String = "",
     val tiers: Set<McpExposureTier> = McpExposureTier.defaults,
     val allowRoot: Boolean = false,
     val confirmSensitive: Boolean = true,
@@ -28,10 +30,13 @@ internal object McpServerHostSettingsRepository {
     private const val KEY_ENABLED = "enabled"
     private const val KEY_LAN = "lan_enabled"
     private const val KEY_PORT = "port"
+    private const val KEY_RELAY_ENABLED = "relay_enabled"
+    private const val KEY_RELAY_URL = "relay_url"
     private const val KEY_TIERS = "tiers"
     private const val KEY_ALLOW_ROOT = "allow_root"
     private const val KEY_CONFIRM = "confirm_sensitive"
     private const val TOKEN_ID = "__eta_mcp_server_host__"
+    private const val RELAY_SECRET_ID = "__eta_mcp_relay_secret__"
     private const val TOKEN_BYTES = 32
 
     private val state = MutableStateFlow(McpServerHostSettings())
@@ -39,6 +44,8 @@ internal object McpServerHostSettingsRepository {
 
     @Volatile private var preferences: SharedPreferences? = null
     @Volatile private var cachedToken: String? = null
+    @Volatile private var cachedRelaySecret: String? = null
+    @Volatile private var relaySecretLoaded: Boolean = false
 
     fun init(context: Context) {
         if (preferences != null) return
@@ -58,12 +65,14 @@ internal object McpServerHostSettingsRepository {
                 .putBoolean(KEY_ENABLED, next.enabled)
                 .putBoolean(KEY_LAN, next.lanEnabled)
                 .putInt(KEY_PORT, next.port)
+                .putBoolean(KEY_RELAY_ENABLED, next.relayEnabled)
+                .putString(KEY_RELAY_URL, next.relayUrl.trim())
                 .putStringSet(KEY_TIERS, next.tiers.mapTo(mutableSetOf()) { it.wireValue })
                 .putBoolean(KEY_ALLOW_ROOT, next.allowRoot)
                 .putBoolean(KEY_CONFIRM, next.confirmSensitive)
                 .apply()
-            state.value = next
-            return next
+            state.value = next.copy(relayUrl = next.relayUrl.trim())
+            return state.value
         }
     }
 
@@ -88,6 +97,29 @@ internal object McpServerHostSettingsRepository {
 
     fun cachedToken(): String? = cachedToken
 
+    /** 出站中继密钥同样保存在 Android Keystore 加密存储中，不落明文偏好。 */
+    fun relaySecret(context: Context): String? {
+        if (relaySecretLoaded) return cachedRelaySecret
+        synchronized(this) {
+            if (relaySecretLoaded) return cachedRelaySecret
+            val secret = runCatching { McpSecretStore(context).bearerToken(RELAY_SECRET_ID) }.getOrNull()
+            cachedRelaySecret = secret
+            relaySecretLoaded = true
+            return secret
+        }
+    }
+
+    fun setRelaySecret(context: Context, secret: String) {
+        synchronized(this) {
+            val trimmed = secret.trim()
+            McpSecretStore(context).setBearerToken(RELAY_SECRET_ID, trimmed)
+            cachedRelaySecret = trimmed.ifEmpty { null }
+            relaySecretLoaded = true
+        }
+    }
+
+    fun cachedRelaySecret(): String? = cachedRelaySecret
+
     private fun newToken(): String {
         val bytes = ByteArray(TOKEN_BYTES).also(SecureRandom()::nextBytes)
         return "eta_" + Base64.encodeToString(bytes, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
@@ -102,6 +134,8 @@ internal object McpServerHostSettingsRepository {
             enabled = prefs.getBoolean(KEY_ENABLED, defaults.enabled),
             lanEnabled = prefs.getBoolean(KEY_LAN, defaults.lanEnabled),
             port = prefs.getInt(KEY_PORT, defaults.port).takeIf { it in 1..65535 } ?: defaults.port,
+            relayEnabled = prefs.getBoolean(KEY_RELAY_ENABLED, defaults.relayEnabled),
+            relayUrl = prefs.getString(KEY_RELAY_URL, defaults.relayUrl).orEmpty().trim(),
             tiers = tiers,
             allowRoot = prefs.getBoolean(KEY_ALLOW_ROOT, defaults.allowRoot),
             confirmSensitive = prefs.getBoolean(KEY_CONFIRM, defaults.confirmSensitive),

@@ -12,6 +12,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.widget.Toast
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -47,6 +48,8 @@ import io.github.mangi.eta.agent.device.LocalNetworkPermission
 import io.github.mangi.eta.agent.device.RootAccess
 import io.github.mangi.eta.agent.mcp.server.EtaMcpServerHost
 import io.github.mangi.eta.agent.mcp.server.McpExposureTier
+import io.github.mangi.eta.agent.mcp.server.McpRelayClient
+import io.github.mangi.eta.agent.mcp.server.McpRelayEndpoint
 import io.github.mangi.eta.agent.mcp.server.McpServerConfirmation
 import io.github.mangi.eta.agent.mcp.server.McpServerHostSettings
 import io.github.mangi.eta.agent.mcp.server.McpServerHostSettingsRepository
@@ -54,8 +57,10 @@ import io.github.mangi.eta.agent.mcp.server.McpServerToolBridge
 import io.github.mangi.eta.ui.app.rememberLocalNetworkPermissionRequest
 import io.github.mangi.eta.ui.components.DialogActions
 import io.github.mangi.eta.ui.components.ScaffoldPage
+import io.github.mangi.eta.ui.components.SecureTextField
 import io.github.mangi.eta.ui.components.TopLayer
 import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
+import io.github.mangi.eta.ui.components.glassOverlayTextFieldColors
 import io.github.mangi.eta.ui.components.rememberSymbolVector
 import io.github.mangi.eta.ui.navigation.AppRoute
 import kotlinx.coroutines.Dispatchers
@@ -146,10 +151,20 @@ internal fun McpServerHostScreen(
     var editPort by remember { mutableStateOf(false) }
     var portError by remember { mutableStateOf(false) }
     val portState = remember { TextFieldState() }
+    var hasRelaySecret by remember { mutableStateOf(false) }
+    var editRelay by remember { mutableStateOf(false) }
+    var enableRelayAfterSave by remember { mutableStateOf(false) }
+    var relayUrlError by remember { mutableStateOf(false) }
+    var relaySecretError by remember { mutableStateOf(false) }
+    val relayUrlState = remember { TextFieldState() }
+    val relaySecretState = remember { TextFieldState() }
     val backdrop = currentGlassOverlayBackdrop()
 
     LaunchedEffect(Unit) {
         token = withContext(Dispatchers.IO) { runCatching { McpServerHostSettingsRepository.token(context) }.getOrNull() }
+        hasRelaySecret = withContext(Dispatchers.IO) {
+            !runCatching { McpServerHostSettingsRepository.relaySecret(context) }.getOrNull().isNullOrBlank()
+        }
     }
     val requestLocalNetwork = rememberLocalNetworkPermissionRequest { localNetworkGranted = localNetworkReady(context) }
 
@@ -160,9 +175,22 @@ internal fun McpServerHostScreen(
         }
     }
 
+    fun openRelayEditor(enableAfterSave: Boolean) {
+        relayUrlState.setTextAndPlaceCursorAtEnd(settings.relayUrl)
+        relaySecretState.setTextAndPlaceCursorAtEnd("")
+        relayUrlError = false
+        relaySecretError = false
+        enableRelayAfterSave = enableAfterSave
+        editRelay = true
+    }
+
     val port = status.port ?: settings.port
-    // 开启局域网时客户端多在另一台设备上，地址与复制的配置都优先使用局域网地址
+    val configuredRelayEndpoint = remember(settings.relayUrl) { McpRelayEndpoint.parse(settings.relayUrl) }
+    val activeRelayPublicUrl = status.relayPublicUrl
+        ?: configuredRelayEndpoint?.publicMcpUrl?.takeIf { settings.relayEnabled && hasRelaySecret }
+    // 开启出站中继或局域网时客户端多在另一台设备上，地址与复制的配置按公网中继 > 局域网 > 本机的优先级展示
     val urls = buildList {
+        if (activeRelayPublicUrl != null) add(activeRelayPublicUrl)
         if (settings.lanEnabled) status.lanAddresses.forEach { add("http://$it:$port/mcp") }
         add("http://127.0.0.1:$port/mcp")
     }
@@ -273,6 +301,81 @@ internal fun McpServerHostScreen(
                     )
                 }
             }
+            GlassDialog(
+                show = editRelay,
+                backdrop = backdrop,
+                title = stringResource(R.string.mcp_host_relay_server),
+                summary = stringResource(R.string.mcp_host_relay_url_hint),
+                onDismissRequest = { editRelay = false },
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    GlassTextField(
+                        state = relayUrlState,
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        label = stringResource(R.string.mcp_host_relay_url),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (relayUrlError) {
+                        Text(
+                            text = stringResource(R.string.mcp_host_relay_url_invalid),
+                            style = MiuixTheme.textStyles.body2,
+                            color = MiuixTheme.colorScheme.error,
+                        )
+                    }
+                    SecureTextField(
+                        state = relaySecretState,
+                        label = stringResource(
+                            if (hasRelaySecret) R.string.mcp_host_relay_secret_hint else R.string.mcp_host_relay_secret,
+                        ),
+                        colors = glassOverlayTextFieldColors(),
+                        visible = false,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (relaySecretError) {
+                        Text(
+                            text = stringResource(R.string.mcp_host_relay_secret_required),
+                            style = MiuixTheme.textStyles.body2,
+                            color = MiuixTheme.colorScheme.error,
+                        )
+                    }
+                    DialogActions(
+                        modifier = Modifier.padding(top = 6.dp),
+                        confirmText = stringResource(android.R.string.ok),
+                        onCancel = { editRelay = false },
+                        onConfirm = {
+                            val parsed = McpRelayEndpoint.parse(relayUrlState.text.toString())
+                            val secretInput = relaySecretState.text.toString().trim()
+                            relayUrlError = parsed == null
+                            relaySecretError = secretInput.isEmpty() && !hasRelaySecret
+                            if (parsed != null && !relaySecretError) {
+                                val shouldEnable = enableRelayAfterSave || settings.relayEnabled
+                                editRelay = false
+                                scope.launch {
+                                    withContext(Dispatchers.IO) {
+                                        if (secretInput.isNotEmpty()) {
+                                            McpServerHostSettingsRepository.setRelaySecret(context, secretInput)
+                                        }
+                                        McpServerHostSettingsRepository.update(context) {
+                                            it.copy(
+                                                relayUrl = parsed.tunnelUrl,
+                                                relayEnabled = shouldEnable,
+                                            )
+                                        }
+                                        EtaMcpServerHost.applySettings(context)
+                                    }
+                                    if (secretInput.isNotEmpty()) {
+                                        hasRelaySecret = true
+                                    }
+                                }
+                            }
+                        },
+                    )
+                }
+            }
         },
     ) {
         item(key = "switch") {
@@ -348,6 +451,47 @@ internal fun McpServerHostScreen(
                         portError = false
                         editPort = true
                     },
+                )
+                SwitchPreference(
+                    title = stringResource(R.string.mcp_host_relay),
+                    summary = when {
+                        !settings.relayEnabled -> stringResource(R.string.mcp_host_relay_summary)
+                        configuredRelayEndpoint == null || !hasRelaySecret ->
+                            stringResource(R.string.mcp_host_relay_status_unconfigured)
+                        status.relayState == McpRelayClient.State.CONNECTED ->
+                            stringResource(
+                                R.string.mcp_host_relay_status_connected,
+                                status.relayPublicUrl ?: configuredRelayEndpoint.publicMcpUrl,
+                            )
+                        status.relayState == McpRelayClient.State.CONNECTING ->
+                            stringResource(R.string.mcp_host_relay_status_connecting)
+                        status.relayState == McpRelayClient.State.RECONNECTING ||
+                            status.relayState == McpRelayClient.State.ERROR ->
+                            stringResource(R.string.mcp_host_relay_status_reconnecting)
+                        status.relayState == McpRelayClient.State.AUTH_FAILED ->
+                            stringResource(R.string.mcp_host_relay_status_auth_failed)
+                        else -> stringResource(R.string.mcp_host_relay_summary)
+                    },
+                    checked = settings.relayEnabled,
+                    onCheckedChange = { enabled ->
+                        if (enabled && (configuredRelayEndpoint == null || !hasRelaySecret)) {
+                            openRelayEditor(enableAfterSave = true)
+                        } else {
+                            update { it.copy(relayEnabled = enabled) }
+                        }
+                    },
+                )
+                ArrowPreference(
+                    title = stringResource(R.string.mcp_host_relay_server),
+                    endActions = {
+                        Text(
+                            text = configuredRelayEndpoint?.displayHost
+                                ?: stringResource(R.string.mcp_host_relay_not_configured),
+                            fontSize = MiuixTheme.textStyles.body2.fontSize,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                        )
+                    },
+                    onClick = { openRelayEditor(enableAfterSave = false) },
                 )
             }
         }
